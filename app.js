@@ -127,7 +127,7 @@ function updateAccountUI(){
  $("#guestLimitBanner").hidden=member;
  $("#previewUpgradeButton").hidden=member;
 }
-function nav(){ $(".preview-nav-item").forEach(b=>b.classList.toggle("active",b.dataset.view===view));$("#navMemoryCount").textContent=publicUser()?String(S.memories.length):S.memories.length+"/3";$("#navDateCount").textContent=publicUser()?String(S.dates.length):S.dates.length+"/2";$("#navDreamCount").textContent=publicUser()?String(S.dreams.length):S.dreams.length+"/1"}
+function nav(){ $$( ".preview-nav-item").forEach(b=>b.classList.toggle("active",b.dataset.view===view));$("#navMemoryCount").textContent=publicUser()?String(S.memories.length):S.memories.length+"/3";$("#navDateCount").textContent=publicUser()?String(S.dates.length):S.dates.length+"/2";$("#navDreamCount").textContent=publicUser()?String(S.dreams.length):S.dreams.length+"/1"}
 function record(x,tag){return `<article class="preview-record"><i class="record-dot"></i><div class="record-content"><strong>${esc(x.title)}</strong>${x.text?`<p>${esc(x.text)}</p>`:""}<div class="record-meta"><span>${esc(date(x.date||x.openDate)||"Az önce")}</span><span>${esc(V[x.visibility]||V.private)}</span></div></div><span class="record-badge">${tag}</span></article>`}
 function empty(icon,title,desc){return `<div class="empty-panel"><span>${icon}</span><strong>${esc(title)}</strong><br>${esc(desc)}</div>`}
 function bar(title,sub=""){return `<div class="preview-section-title"><h2>${title}</h2><span>${sub}</span></div>`}
