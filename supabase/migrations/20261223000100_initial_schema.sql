@@ -375,7 +375,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   guest boolean;
   existing_count integer;
@@ -410,7 +410,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists guest_quota_memories on public.memories;
 create trigger guest_quota_memories before insert on public.memories
