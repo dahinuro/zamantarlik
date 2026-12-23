@@ -177,6 +177,7 @@ function updateAccountUI(){
  $("#guestAccountType").textContent=member?"Kalıcı hesabın":"Geçici alanın";
  $("#guestLimitBanner").hidden=member;
  $("#previewUpgradeButton").hidden=member;
+ $("#previewSignOut").hidden=!member;
 }
 function nav(){ $$( ".preview-nav-item").forEach(b=>b.classList.toggle("active",b.dataset.view===view));$("#navMemoryCount").textContent=publicUser()?String(S.memories.length):S.memories.length+"/3";$("#navDateCount").textContent=publicUser()?String(S.dates.length):S.dates.length+"/2";$("#navDreamCount").textContent=publicUser()?String(S.dreams.length):S.dreams.length+"/1"}
 function record(x,tag){return `<article class="preview-record"><i class="record-dot"></i><div class="record-content"><strong>${esc(x.title)}</strong>${x.text?`<p>${esc(x.text)}</p>`:""}<div class="record-meta"><span>${esc(date(x.date||x.openDate)||"Az önce")}</span><span>${esc(V[x.visibility]||V.private)}</span></div></div><span class="record-badge">${tag}</span></article>`}
@@ -366,6 +367,13 @@ document.body.style.overflow="hidden";
 function modalClose(){$("#modalBackdrop").hidden=true;document.body.style.overflow=""}
 $("#startGuest").addEventListener("click",enter);$("#startGuest2").addEventListener("click",enter);$("#startGuest3").addEventListener("click",enter);
 $("#backHome").addEventListener("click",e=>{e.preventDefault();home()});$("#previewHome").addEventListener("click",home);
+$("#previewSignOut").addEventListener("click",async()=>{
+ if(db){const result=await db.auth.signOut({scope:"local"});if(result.error){toast(result.error.message);return}}
+ authUser=null;switchStorage(null,false);currentDmRoom=null;currentDmTitle="";dmThreads=[];dmLoaded=false;chatLoaded=false;chatDemoMessages=[];
+ if(chatChannel&&db){await db.removeChannel(chatChannel);chatChannel=null}
+ for(const ch of directChannels.values()){if(db)await db.removeChannel(ch)}
+ directChannels.clear();home();toast("Hesabından güvenli çıkış yaptın.");
+});
 $("#previewNav").addEventListener("click",e=>{let b=e.target.closest("[data-view]");if(b)render(b.dataset.view)});
 document.addEventListener("click",e=>{const dm=e.target.closest("[data-open-member]");if(dm){openDirectChat(dm.dataset.openMember,dm.dataset.memberName).catch(err=>{console.error(err);toast(err.message||"Sohbet açılamadı.")});return}const thread=e.target.closest("[data-direct-room]");if(thread){openDirectChat(null,thread.dataset.directTitle,thread.dataset.directRoom).catch(err=>toast(err.message));return}let o=e.target.closest("[data-open]");if(o){e.preventDefault();modalOpen(o.dataset.open);return}let a=e.target.closest("[data-action]");if(a){if(a.dataset.action==="letter")render("letters");else openEntry(a.dataset.action)}if(e.target.closest("[data-cancel]"))render(view);if(e.target.closest("[data-delete-letter]")&&confirm("Mektubu silmek istiyor musun?")){
  (async()=>{
