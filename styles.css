@@ -61,3 +61,8 @@ h1,h2,h3,p{margin-top:0}.hero h1{font:500 clamp(54px,6vw,78px)/1.08 var(--serif)
 .footer-coming-soon{font-size:13px;color:#9aa097}
 @media(max-width:680px){.chat-message{max-width:96%}.chat-compose{flex-wrap:wrap}.chat-compose .button{width:100%}}
 [hidden]{display:none!important}
+
+
+.public-confirm{display:flex;align-items:flex-start;gap:9px;font-size:10px;color:#657068;line-height:1.5;margin:12px 0}
+.public-confirm input{margin:1px 0 0;accent-color:#8d7049}
+.public-post-content h3{font:500 16px var(--serif);margin:7px 0 5px;color:#445048}
