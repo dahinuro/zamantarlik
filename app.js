@@ -154,7 +154,7 @@ async function sendChatMessage(body,roomId=PUBLIC_LOBBY_ID){
  if(error)throw error;
 }
 
-function save(){try{localStorage.setItem(storageKey,JSON.stringify(S));return true}catch(e){toast("Tarayıcı depolaması dolu; kayıt saklanamadı.");return false}}
+function save(){if(publicUser())return true;try{localStorage.setItem(storageKey,JSON.stringify(S));return true}catch(e){toast("Tarayıcı depolaması dolu; kayıt saklanamadı.");return false}}
 function toast(s){let t=$("#toast");t.textContent=s;t.classList.add("show");clearTimeout(timer);timer=setTimeout(()=>t.classList.remove("show"),3000)}
 async function enter(){
  if(db){try{await ensureGuestSession()}catch(err){console.error(err);toast("Misafir hesabı başlatılamadı. Supabase ayarlarını ve anonim girişi kontrol et.");return}}
@@ -183,7 +183,7 @@ function updateAccountUI(){
  $("#previewSignOut").hidden=!member;
 }
 function nav(){ $$( ".preview-nav-item").forEach(b=>b.classList.toggle("active",b.dataset.view===view));$("#navMemoryCount").textContent=publicUser()?String(S.memories.length):S.memories.length+"/3";$("#navDateCount").textContent=publicUser()?String(S.dates.length):S.dates.length+"/2";$("#navDreamCount").textContent=publicUser()?String(S.dreams.length):S.dreams.length+"/1"}
-function record(x,tag){return `<article class="preview-record"><i class="record-dot"></i><div class="record-content"><strong>${esc(x.title)}</strong>${x.text?`<p>${esc(x.text)}</p>`:""}<div class="record-meta"><span>${esc(date(x.date||x.openDate)||"Az önce")}</span><span>${esc(V[x.visibility]||V.private)}</span></div></div><span class="record-badge">${tag}</span></article>`}
+function record(x,tag){const kind=tag==="ANI"?"memory":(tag==="TAKVİM"||tag==="TARİH")?"date":(tag==="HEDEF"||tag==="HAYAL")?"dream":"";const remove=kind&&x.id?`<button class="record-delete" data-delete-content data-content-kind="${kind}" data-content-id="${esc(x.id)}" aria-label="Kaydı sil">×</button>`:"";return `<article class="preview-record"><i class="record-dot"></i><div class="record-content"><strong>${esc(x.title)}</strong>${x.text?`<p>${esc(x.text)}</p>`:""}<div class="record-meta"><span>${esc(date(x.date||x.openDate)||"Az önce")}</span><span>${esc(V[x.visibility]||V.private)}</span></div></div><span class="record-badge">${tag}</span>${remove}</article>`}
 function empty(icon,title,desc){return `<div class="empty-panel"><span>${icon}</span><strong>${esc(title)}</strong><br>${esc(desc)}</div>`}
 function bar(title,sub=""){return `<div class="preview-section-title"><h2>${title}</h2><span>${sub}</span></div>`}
 function vis(){return `<div class="form-field"><label>KİMLER GÖREBİLİR?</label><select name="visibility"><option value="private">Yalnızca ben (önerilen)</option><option value="selected" disabled>Seçtiklerim (kişi seçimi yakında)</option><option value="members">Sadece üyeler</option><option value="public">Herkese açık</option></select></div>`}
@@ -393,7 +393,20 @@ $("#previewSignOut").addEventListener("click",async()=>{
  directChannels.clear();home();toast("Hesabından güvenli çıkış yaptın.");
 });
 $("#previewNav").addEventListener("click",e=>{let b=e.target.closest("[data-view]");if(b)render(b.dataset.view)});
-document.addEventListener("click",e=>{const dm=e.target.closest("[data-open-member]");if(dm){openDirectChat(dm.dataset.openMember,dm.dataset.memberName).catch(err=>{console.error(err);toast(err.message||"Sohbet açılamadı.")});return}const thread=e.target.closest("[data-direct-room]");if(thread){openDirectChat(null,thread.dataset.directTitle,thread.dataset.directRoom).catch(err=>toast(err.message));return}let o=e.target.closest("[data-open]");if(o){e.preventDefault();modalOpen(o.dataset.open);return}let a=e.target.closest("[data-action]");if(a){if(a.dataset.action==="letter")render("letters");else openEntry(a.dataset.action)}if(e.target.closest("[data-cancel]"))render(view);if(e.target.closest("[data-delete-letter]")&&confirm("Mektubu silmek istiyor musun?")){
+document.addEventListener("click",e=>{const dm=e.target.closest("[data-open-member]");if(dm){openDirectChat(dm.dataset.openMember,dm.dataset.memberName).catch(err=>{console.error(err);toast(err.message||"Sohbet açılamadı.")});return}const thread=e.target.closest("[data-direct-room]");if(thread){openDirectChat(null,thread.dataset.directTitle,thread.dataset.directRoom).catch(err=>toast(err.message));return}let o=e.target.closest("[data-open]");if(o){e.preventDefault();modalOpen(o.dataset.open);return}let a=e.target.closest("[data-action]");if(a){if(a.dataset.action==="letter")render("letters");else openEntry(a.dataset.action)}if(e.target.closest("[data-cancel]"))render(view);const removeContent=e.target.closest("[data-delete-content]");
+ if(removeContent){
+  if(!confirm("Bu kaydı silmek istiyor musun?"))return;
+  (async()=>{
+   const kind=removeContent.dataset.contentKind,id=removeContent.dataset.contentId;
+   const map={memory:["memories","memories"],date:["special_dates","dates"],dream:["dreams","dreams"]};
+   const pair=map[kind];if(!pair)return;
+   if(db&&authUser){const result=await db.from(pair[0]).delete().eq("id",id);if(result.error)throw result.error}
+   S[pair[1]]=S[pair[1]].filter(x=>x.id!==id);
+   save();render(view);toast("Kayıt silindi.");
+  })().catch(err=>{console.error(err);toast("Kayıt silinemedi: "+err.message)});
+  return;
+ }
+ if(e.target.closest("[data-delete-letter]")&&confirm("Mektubu silmek istiyor musun?")){
  (async()=>{
   const id=S.letter?.id;
   if(db&&authUser&&id){
@@ -433,7 +446,7 @@ $("#previewContent").addEventListener("submit",async e=>{e.preventDefault();let 
  catch(err){toast("Özel mesaj gönderilemedi: "+err.message)}
  return;
  }
- if(f.id==="entryForm"){let k=f.dataset.kind,key=cfg[k][6];if(!publicUser()&&S[key].length>=({memories:3,dates:2,dreams:1}[key]))return toast("Misafir hakkın doldu.");let title=String(d.get("title")||"").trim();if(!title)return;S[key].push({id:newId(),title,text:String(d.get("text")||"").trim(),date:String(d.get("date")||""),visibility:String(d.get("visibility")||"private")});if(save()){try{await saveCloudItem(k,S[key][S[key].length-1]);render(k==="memory"?"memories":k==="date"?"dates":"dreams");toast(db&&authUser?"Anın güvenli hesabına kaydedildi.":"Güzel bir iz bıraktın. Bu tarayıcıda saklandı.")}catch(err){console.error(err);render(k==="memory"?"memories":k==="date"?"dates":"dreams");toast("Tarayıcıya kaydedildi ancak bulut eşitlemesi başarısız: "+err.message)}}}
+ if(f.id==="entryForm"){let k=f.dataset.kind,key=cfg[k][6];if(!publicUser()&&S[key].length>=({memories:3,dates:2,dreams:1}[key]))return toast("Misafir hakkın doldu.");let title=String(d.get("title")||"").trim();if(!title)return;S[key].push({id:newId(),title,text:String(d.get("text")||"").trim(),date:String(d.get("date")||""),visibility:String(d.get("visibility")||"private")});const created=S[key][S[key].length-1];if(save()){try{await saveCloudItem(k,created);render(k==="memory"?"memories":k==="date"?"dates":"dreams");toast(db&&authUser?"Kaydın hesabına güvenle eklendi.":"Güzel bir iz bıraktın. Bu tarayıcıda saklandı.")}catch(err){console.error(err);if(publicUser())S[key]=S[key].filter(x=>x.id!==created.id);render(k==="memory"?"memories":k==="date"?"dates":"dreams");toast(publicUser()?"Buluta kaydedilemedi; kayıt geri alındı: "+err.message:"Bulut eşitlemesi başarısız; misafir kaydın bu tarayıcıda kaldı.")}}}
 if(f.id==="communityPostForm"){
  let title=String(d.get("title")||"").trim(),body=String(d.get("body")||"").trim(),consent=d.get("publicConsent")==="on";
  if(!title||!body||!consent)return toast("Yayımlamadan önce açık paylaşım onayını işaretle.");
@@ -445,7 +458,7 @@ if(f.id==="communityPostForm"){
   communityPosts.unshift({id:newId(),title,body,created_at:new Date().toISOString(),author_id:null});
   render("community");toast("Bu yerel önizlemedir; gerçek yayın için Supabase bağlantısı gerekir.");
  }
- }if(f.id==="chatPreviewForm"){let message=String(d.get("message")||"").trim();if(message){if(db&&authUser){try{await sendChatMessage(message);await refreshPublicChat();$("#previewContent").querySelector("#chatPreviewForm input").value="";renderPublicChatMessages();toast("Mesajın açık salona gönderildi.")}catch(err){console.error(err);toast("Mesaj gönderilemedi: "+(err.message||"bağlantı hatası"))}}else{chatDemoMessages.push({name:"Misafir",text:message,self:true});render("chat");toast("Mesajın yalnızca bu önizlemede gösterildi; canlı sohbet henüz bağlı değil.")}}}if(f.id==="letterForm"){let openDate=String(d.get("openDate")||"");if(!openDate||openDate<=today())return toast("Yarından sonraki bir tarih seç.");S.letter={id:newId(),title:String(d.get("title")||"").trim(),text:String(d.get("text")||"").trim(),openDate,isLocked:openDate>today()};if(save()){try{await saveCloudItem("letter",S.letter);render("letters");toast(db&&authUser?"Mektubun özel hesabına kaydedildi. Tarih kilidi henüz etkin değil.":"Mektup taslağın saklandı. Otomatik açılma etkin değil.")}catch(err){console.error(err);render("letters");toast("Taslak tarayıcıda saklandı fakat buluta eşitlenemedi: "+err.message)}}}});
+ }if(f.id==="chatPreviewForm"){let message=String(d.get("message")||"").trim();if(message){if(db&&authUser){try{await sendChatMessage(message);await refreshPublicChat();$("#previewContent").querySelector("#chatPreviewForm input").value="";renderPublicChatMessages();toast("Mesajın açık salona gönderildi.")}catch(err){console.error(err);toast("Mesaj gönderilemedi: "+(err.message||"bağlantı hatası"))}}else{chatDemoMessages.push({name:"Misafir",text:message,self:true});render("chat");toast("Mesajın yalnızca bu önizlemede gösterildi; canlı sohbet henüz bağlı değil.")}}}if(f.id==="letterForm"){let openDate=String(d.get("openDate")||"");if(!openDate||openDate<=today())return toast("Yarından sonraki bir tarih seç.");S.letter={id:newId(),title:String(d.get("title")||"").trim(),text:String(d.get("text")||"").trim(),openDate,isLocked:openDate>today()};if(save()){try{await saveCloudItem("letter",S.letter);render("letters");toast(db&&authUser?"Mektubun özel hesabına güvenle kaydedildi.":"Mektup taslağın bu tarayıcıda saklandı.")}catch(err){console.error(err);if(publicUser())S.letter=null;render("letters");toast(publicUser()?"Mektup buluta kaydedilemedi; taslak geri alındı: "+err.message:"Mektup buluta eşitlenemedi; tarayıcı taslağın korundu.")}}}});
 $("#modalClose").addEventListener("click",modalClose);$("#modalBackdrop").addEventListener("click",e=>{if(e.target.id==="modalBackdrop")modalClose()});$("#modalSwitch").addEventListener("click",()=>modalOpen(mode==="register"?"login":"register"));
 $("#authForm").addEventListener("submit",async e=>{
  e.preventDefault();
