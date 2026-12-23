@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#202626">
+  <title>Zamantarlık · Yönetim</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body class="admin-body">
+  <header class="admin-header">
+    <a class="brand" href="index.html"><span class="brand-mark">✳</span><span class="brand-word">zaman<span>tarlık</span></span></a>
+    <div class="admin-heading"><span class="admin-indicator"></span> YÖNETİM MERKEZİ</div>
+    <div class="admin-user-area"><span id="adminIdentity">Kontrol ediliyor…</span><button id="adminSignOut" class="admin-button admin-quiet" hidden>Çıkış yap</button></div>
+  </header>
+
+  <main class="admin-main">
+    <section id="adminGate" class="admin-gate">
+      <div class="admin-gate-icon">⌑</div>
+      <div class="admin-eyebrow">GÜVENLİ YÖNETİM ALANI</div>
+      <h1 id="gateTitle">Yetki kontrol ediliyor.</h1>
+      <p id="gateText">Yönetici veya moderatör hesabı doğrulanıyor.</p>
+      <a href="index.html" class="admin-button admin-dark">Zamantarlık'a dön</a>
+    </section>
+
+    <section id="adminDashboard" hidden>
+      <div class="admin-welcome">
+        <div><div class="admin-eyebrow">ZAMANTARLIK KONTROL PANELİ</div><h1>Hoş geldin.</h1><p>Topluluğu, paylaşımları ve güvenliği buradan yönet.</p></div>
+        <div class="admin-role-pill" id="adminRolePill">YETKİ</div>
+      </div>
+
+      <div class="admin-stats">
+        <article><span>Herkese açık gönderiler</span><strong id="statPosts">—</strong><small>Topluluk akışı</small></article>
+        <article><span>Açık şikâyetler</span><strong id="statReports">—</strong><small>İnceleme bekleyen</small></article>
+        <article><span>Açık salon mesajları</span><strong id="statMessages">—</strong><small>Genel sohbet</small></article>
+        <article><span>Görüntülenen kullanıcı</span><strong id="statUsers">—</strong><small id="statUsersNote">Yönetici yetkisi gerekli</small></article>
+      </div>
+
+      <div class="admin-grid">
+        <section class="admin-panel">
+          <div class="admin-panel-head"><div><div class="admin-eyebrow">GÜVENLİK</div><h2>Şikâyet kuyruğu</h2></div><button class="admin-button admin-light" id="refreshReports">Yenile</button></div>
+          <div id="reportsList" class="admin-list"><div class="admin-empty">Şikâyetler yükleniyor…</div></div>
+        </section>
+
+        <section class="admin-panel">
+          <div class="admin-panel-head"><div><div class="admin-eyebrow">TOPLULUK</div><h2>Paylaşımları yönet</h2></div><button class="admin-button admin-light" id="refreshPosts">Yenile</button></div>
+          <div id="postsList" class="admin-list"><div class="admin-empty">Gönderiler yükleniyor…</div></div>
+        </section>
+
+        <section class="admin-panel admin-panel-wide">
+          <div class="admin-panel-head"><div><div class="admin-eyebrow">AÇIK SALON</div><h2>Son sohbet mesajları</h2><p>Yalnızca herkese açık salon mesajları görüntülenir. Özel mesajlar bu panelde açılmaz.</p></div><button class="admin-button admin-light" id="refreshChat">Yenile</button></div>
+          <div id="chatList" class="admin-list"><div class="admin-empty">Mesajlar yükleniyor…</div></div>
+        </section>
+
+        <section class="admin-panel admin-panel-wide" id="usersPanel" hidden>
+          <div class="admin-panel-head"><div><div class="admin-eyebrow">YALNIZCA YÖNETİCİ</div><h2>Üye ve rol yönetimi</h2><p>E-posta bilgileri yalnızca yönetici rolüne gösterilir. Moderatör özel üye dizinine erişemez.</p></div></div>
+          <form id="userSearchForm" class="admin-search"><input id="userSearch" placeholder="E-posta, görünen ad veya kullanıcı UUID"><button class="admin-button admin-dark">Ara</button></form>
+          <div id="usersList" class="admin-list"><div class="admin-empty">Üyeler yükleniyor…</div></div>
+        </section>
+      </div>
+      <p class="admin-privacy-note">Bu panel özel anıların ve geleceğe mektupların içeriğini listelemez. Yetki denetimleri veritabanında uygulanır; bu arayüz tek başına güvenlik sınırı değildir.</p>
+    </section>
+  </main>
+
+  <div id="adminToast" class="admin-toast" role="status" aria-live="polite"></div>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase-config.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>
