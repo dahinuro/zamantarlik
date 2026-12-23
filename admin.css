@@ -48,3 +48,54 @@ body.admin-body{background:#f1f0e9;color:#29312d;min-height:100vh}
 @media(max-width:800px){.admin-stats{grid-template-columns:repeat(2,1fr)}.admin-grid{grid-template-columns:1fr}.admin-panel-wide{grid-column:auto}}
 @media(max-width:560px){.admin-header{height:auto;min-height:66px;padding:12px 15px;flex-wrap:wrap;gap:10px}.admin-header .brand-word{font-size:18px}.admin-heading{order:3;width:100%;justify-content:center}.admin-user-area{font-size:9px}.admin-main{width:calc(100% - 26px);margin:25px auto 50px}.admin-welcome h1{font-size:32px}.admin-stats{gap:7px}.admin-stats article{padding:13px;min-height:100px}.admin-stats strong{font-size:24px}.admin-panel{padding:14px}.admin-item{flex-direction:column}.admin-user-row{grid-template-columns:1fr}.admin-role-form{justify-content:space-between}}
 [hidden]{display:none!important}
+
+
+/* Night theme alignment for the administration area */
+body.admin-body{background:#101815!important;color:#f0eee5}
+.admin-header{background:#151f1a;border-color:#35473b}
+.admin-header .brand-word{color:#f0eee5}
+.admin-header .brand-mark{color:#d8b77f}
+.admin-heading{color:#e0bf89;font-size:11px}
+.admin-user-area{color:#d0d8cf;font-size:13px}
+.admin-main{color:#f0eee5}
+.admin-gate{background:#1b2821;border-color:#3b4d40;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+.admin-gate h1,.admin-welcome h1{color:#f2efe6}
+.admin-gate p,.admin-welcome p{color:#bdc8bc;font-size:14px}
+.admin-gate-icon{border-color:#776044;color:#e0bd84}
+.admin-eyebrow{color:#d9b77e;font-size:10px}
+.admin-button{font-size:12px;min-height:38px}
+.admin-dark{background:#c19b64;color:#172019}
+.admin-dark:hover{background:#d5b47d}
+.admin-light{background:#2c3b30;color:#e8eae0;border:1px solid #4a5e4c}
+.admin-quiet{background:#2b3a30;color:#e4e9e0}
+.admin-role-pill{background:#334234;border-color:#5c684b;color:#ebcc92;font-size:10px}
+.admin-stats article{background:#1b2821;border-color:#3c4e40}
+.admin-stats span{color:#c4cec2;font-size:12px}
+.admin-stats strong{color:#f2eee4;font-size:32px}
+.admin-stats small{color:#b1bdb0;font-size:10px}
+.admin-panel{background:#1a2720;border-color:#3b4d40}
+.admin-panel-head h2{color:#f2efe6;font-size:24px}
+.admin-panel-head p{color:#bec9bd;font-size:12px}
+.admin-item{background:#202f26;border-color:#3f5344}
+.admin-item-main strong{color:#f3efe6;font-size:17px}
+.admin-item-main p{color:#c5cec3;font-size:13px;line-height:1.7}
+.admin-meta{color:#b0bdb0;font-size:10px}
+.admin-status{background:#354536;color:#e8c994;font-size:10px}
+.admin-action{background:#2e3e32;border-color:#526653;color:#eef0e6;font-size:10px}
+.admin-action.warn{background:#442e29;border-color:#78564a;color:#f0c5ad}
+.admin-empty{background:#202d25;border-color:#46594a;color:#c0cbbf;font-size:12px}
+.admin-search input,.admin-role-form select{background:#111a15;border:1px solid #4b5e4e;color:#f0eee5;font-size:13px;padding:12px}
+.admin-search input::placeholder{color:#97a496}
+.admin-user-row{border-color:#3a4b3e}
+.admin-user-info strong{color:#f0eee5;font-size:16px}
+.admin-user-info small{color:#bdc7bb;font-size:11px}
+.admin-role-form select{font-size:12px}
+.admin-privacy-note{color:#b0bcb0;font-size:11px}
+.admin-toast{background:#d0ad75;color:#172019;font-size:12px}
+@media(max-width:560px){
+ .admin-heading{font-size:10px}
+ .admin-stats span{font-size:11px}
+ .admin-stats small{font-size:9px}
+ .admin-panel-head h2{font-size:21px}
+ .admin-item-main p{font-size:12px}
+}
