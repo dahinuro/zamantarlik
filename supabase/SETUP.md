@@ -1,49 +1,63 @@
 # Supabase kurulum rehberi
 
-Bu depo statik GitHub Pages üzerinde çalışır. Supabase; üyelik, veri tabanı, özel dosya alanı ve canlı sohbet hizmetlerini sağlar.
+Bu repo GitHub Pages üzerinde çalışan statik bir ön yüzdür. Üyelik, veritabanı, medya ve canlı sohbet için Supabase gerekir.
 
 ## 1. Supabase projesi oluştur
 
-1. https://supabase.com/dashboard adresinden bir proje oluştur.
-2. Project URL ve **publishable key** değerlerini proje Connect panelinden veya API ayarlarından al.
-3. Secret/service_role anahtarını hiçbir zaman tarayıcıya veya GitHub deposuna kopyalama.
+1. https://supabase.com/dashboard adresinden proje oluştur.
+2. Proje hazır olunca Project URL ve **publishable key** değerlerini Connect panelinden veya API settings sayfasından al.
+3. **Secret key / service_role key kullanma.** Bu anahtarlar yalnızca sunucu ortamında tutulmalıdır; GitHub'a veya tarayıcıya konulmamalıdır.
 
-## 2. Veritabanı şemasını kur
+## 2. Veritabanı migration'ını çalıştır
 
 1. Supabase Dashboard → SQL Editor → New query.
-2. Depodaki `supabase/migrations/20261223000100_initial_schema.sql` dosyasının tamamını SQL Editor'e yapıştır.
-3. Çalıştır.
-4. Table Editor'da tabloların oluştuğunu, RLS'nin etkin olduğunu ve Storage altında `zamantarlik-media` bucket'ının **private** olduğunu kontrol et.
+2. Bu depodaki `supabase/migrations/20261223000100_initial_schema.sql` dosyasının tüm içeriğini yapıştır.
+3. Run ile çalıştır.
+4. Table Editor'da tabloları ve RLS işaretlerini kontrol et.
+5. Storage bölümünde `zamantarlik-media` bucket'ının **private** olduğuna bak.
+6. Database → Replication/Realtime bölümünde migration'ın `chat_messages` ve `community_posts` tablolarını `supabase_realtime` yayınına eklediğini doğrula.
 
-Bu migration; profiller, kullanıcı rolleri, anılar, özel günler, hayaller, geleceğe mektuplar, paylaşım izinleri, herkese açık gönderiler, sohbet odaları/mesajları ve şikâyet kayıtlarını oluşturur.
+Migration profilleri, roller, anılar, özel günler, hayaller, geleceğe mektuplar, topluluk gönderileri, sohbet odaları/mesajları, şikâyetler ve özel medya erişimi için tablolar ve RLS politikaları oluşturur.
 
-## 3. Kimlik doğrulamayı aç
+### Geleceğe mektupların zaman kilidi
 
-Authentication ayarlarında:
+Mektubun başlık/tarih metaverisi `future_letter_index` tablosunda; mektup gövdesi ise `future_letters` tablosunda tutulur. RLS, gövdeyi yalnızca sahibi ve `open_at <= now()` olduğunda okunabilir kılar. Ön yüzün gizli düğmesi tek koruma değildir; asıl erişim denetimi veritabanındadır.
+
+## 3. Auth ayarları
+
+Supabase Dashboard → Authentication → Sign In / Providers:
 
 - Email provider'ı etkinleştir.
-- **Anonymous sign-ins** özelliğini etkinleştir. Misafirlerin e-posta vermeden geçici hesapla kullanabilmesi için gereklidir.
+- **Allow anonymous sign-ins** özelliğini etkinleştir. Misafir olarak giriş için gereklidir.
 - E-posta doğrulamasını açık tutmanı öneririm.
-- Site URL ve Redirect URLs listesine GitHub Pages adresini ekle. Varsayılan depo adresi genellikle `https://dahinuro.github.io/zamantarlik/` biçimindedir; özel alan adı bağlarsan onu da ekle.
-- Üretime açmadan önce anonim kayıt ve sohbet uçlarına CAPTCHA (ör. Cloudflare Turnstile) ekle. Bu depo şu an CAPTCHA widget'ını henüz bağlamıyor; CAPTCHA zorunlu hale getirilirse ön yüz token entegrasyonu da yapılmalıdır.
-- Canlı e-posta gönderimi için kendi SMTP sağlayıcını yapılandır; test e-posta kotasına güvenerek yayına çıkma.
+- Site URL alanına GitHub Pages adresini yaz: `https://dahinuro.github.io/zamantarlik/`.
+- Redirect URLs listesine aynı adresi ekle. Özel alan adı kullanırsan onu da ekle.
+- E-posta doğrulama bağlantılarının doğru adrese dönmesini test et.
 
-Misafir geçici hesapları tarayıcı oturumuna bağlıdır. Kullanıcı tarayıcı verisini temizler veya başka cihaza geçerse, e-postayla kalıcı hesaba çevirmediği misafir hesabına erişimini kaybedebilir.
+Misafirler anonim bir Supabase kullanıcısı olarak oturum açar. Misafir hesabı e-posta eklenerek kalıcı hesaba çevrilebilir. Kullanıcı tarayıcı verilerini temizlerse veya başka cihaza geçerse, kalıcı hesaba dönüştürmediği anonim oturuma erişimini kaybedebilir.
 
-## 4. Ön yüz bağlantısını yap
+## 4. Ön yüz anahtarlarını ekle
 
-GitHub'da `supabase-config.js` dosyasını aç ve sadece şu iki alanı doldur:
+GitHub'da `supabase-config.js` dosyasını açıp yalnızca şu iki alanı doldur:
 
 - `url`: Supabase Project URL
 - `publishableKey`: Supabase publishable key
 
-Dosyada başka gizli anahtar bulunmamalı. Değişikliği kaydedip GitHub Pages dağıtımını bekle.
+Commit yap. Bu dosyada yalnızca tarayıcıda kullanılabilen publishable key olmalı. **Secret/service_role key kesinlikle eklenmemeli.**
 
-Bu iki değer girilmeden site yerel önizleme modunda çalışır; gerçek kayıt, bulut saklama veya canlı sohbet yapılmaz.
+Bu alanlar boşken site yerel önizleme modunda çalışır; gerçek üyelik, bulut kaydı veya canlı mesajlaşma etkin değildir.
 
-## 5. Kendini yönetici yap
+## 5. E-posta teslimatı ve kötüye kullanım önlemleri
 
-İlk kalıcı e-posta hesabını oluştur ve doğrula. Ardından SQL Editor'de aşağıdaki sorguyu kendi kayıt e-posta adresinle çalıştır:
+- Canlı kullanım için kendi SMTP sağlayıcını yapılandır; test e-posta hizmetinin kotalarına güvenme.
+- Anonim kayıt ve açık sohbet uçları halka açık olacağından üretime geçmeden CAPTCHA/Turnstile ve uygun rate limit ekle. SQL migration sohbet ve topluluk gönderileri için temel hız sınırları içerir; CAPTCHA ön yüz bağlantısı henüz eklenmemiştir.
+- Spam, taciz, engelleme ve şikâyet akışlarını farklı kullanıcı hesaplarıyla test et.
+
+## 6. Kendini yönetici yap
+
+1. Ana sayfada bir kalıcı e-posta hesabı oluştur.
+2. E-postanı doğrula ve giriş yap.
+3. Supabase Dashboard → SQL Editor'de aşağıdaki sorguyu kendi e-posta adresinle çalıştır:
 
 ```sql
 insert into public.user_roles (user_id, role)
@@ -53,16 +67,22 @@ where lower(email) = lower('SENIN_EPOSTA_ADRESIN')
 on conflict do nothing;
 ```
 
-Bu işlem sadece admin rolünü verir. Yönetim paneli arayüzü ve yetkili yönetim işlemleri ayrı geliştirme adımıdır.
+4. Uygulamayı yenile. Yetki doğrulaması başarılı olursa kullanıcı alanında Yönetim Paneli bağlantısı görünür.
+5. Yönetim panelinin adresi: `https://dahinuro.github.io/zamantarlik/admin.html`.
 
-## 6. Yayın öncesi kontrol listesi
+Yönetim paneli kullanıcı e-postalarını yalnızca admin rolüne gösterir. Moderatörler şikâyetleri ve topluluk/açık salon içeriklerini yönetebilir. Panel, özel anıların veya özel mesajların içeriğini topluca göstermez.
 
-- İki farklı hesapla giriş/çıkış ve e-posta doğrulamasını dene.
-- Bir anıyı yalnızca özel olarak kaydet; ikinci bir hesapla görünmediğini doğrula.
-- Bir anıyı herkese açık yap; oturum açmamış tarayıcıda yalnızca bu kaydın göründüğünü doğrula.
-- Seçili kullanıcı paylaşımını ve erişim iptalini test et.
-- Açık sohbet hız sınırını ve şikâyet sürecini dene.
-- Gizli Storage dosyalarının başka bir kullanıcı tarafından okunamadığını doğrula.
-- Veritabanı yedeği ve hesap silme/veri dışa aktarma sürecini hazırla.
+## 7. Yayına çıkmadan önce test et
 
-SQL migration dosyası bu oturumda bir Supabase veritabanına uygulanmadı. Önce kendi Supabase projen üzerinde çalıştırıp sonuçları kontrol et.
+- İki farklı hesapla kayıt, e-posta doğrulama ve giriş/çıkış.
+- Anonim misafir oturumu ve misafir hesabından kalıcı üyeliğe geçiş.
+- Özel bir anının ikinci bir hesapta görünmediği.
+- Herkese açık bir paylaşımın ziyaretçiye göründüğü.
+- Seçilmiş kişiye paylaşım ve erişim iptali.
+- Geleceğe mektup gövdesinin açılma tarihinden önce okunamadığı.
+- Açık salon mesajı ve hız sınırı.
+- Admin/moderatör yetki sınırları ve şikâyet işlemleri.
+- Özel Storage dosyalarının başka bir kullanıcı tarafından okunamadığı.
+- Yedekleme, veri dışa aktarma ve hesap silme süreçleri.
+
+**Önemli:** SQL migration bu çalışma sırasında gerçek bir Supabase projesinde çalıştırılmadı. Önce kendi Supabase projen üzerinde çalıştırıp hata/uyarıları kontrol et; canlıya geçmeden önce tüm RLS kurallarını gerçek test hesaplarıyla doğrula.
