@@ -82,6 +82,8 @@ Yönetim paneli kullanıcı e-postalarını yalnızca admin rolüne gösterir. M
 - Seçilmiş kişiye paylaşım ve erişim iptali.
 - Geleceğe mektup gövdesinin açılma tarihinden önce okunamadığı.
 - Açık salon mesajı ve hız sınırı.
+- Misafir kotalarının API üzerinden doğrudan kayıt denemelerinde de aşılamadığı.
+- Topluluk gönderisinin açık onay olmadan yayımlanamadığı.
 - Admin/moderatör yetki sınırları ve şikâyet işlemleri.
 - Özel Storage dosyalarının başka bir kullanıcı tarafından okunamadığı.
 - Yedekleme, veri dışa aktarma ve hesap silme süreçleri.
