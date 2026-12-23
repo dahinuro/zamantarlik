@@ -9,5 +9,5 @@
  */
 window.ZAMANTARLIK_CONFIG = Object.freeze({
   url: "https://zmyntqkllshcuovsxwtd.supabase.co",
-  publishableKey: ""
+  publishableKey: "sb_publishable_eJ3F-bV3p-MExY8U1totMg_jy7Abvwr"
 });
