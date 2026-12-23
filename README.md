@@ -3,48 +3,62 @@
 **Zaman geçer, anılar kalır.**  
 Dününü sakla. Bugününü yaşa. Yarınına bir iz bırak.
 
-Zamantarlık; kişisel anı arşivi, geleceğe mektup ve sahibinin seçimine bağlı paylaşım özelliklerini bir araya getiren bağımsız bir dijital yaşam alanıdır. Tarih odaklı diğer projelerden ayrı bir markadır.
+Zamantarlık; insanların anılarını saklayabildiği, geleceğe mektuplar bırakabildiği ve yalnızca istedikleri içerikleri paylaşabildiği bağımsız bir dijital yaşam alanıdır. Tarih odaklı diğer projelerden ayrı bir markadır.
 
-## Şu anki uygulama
+## Uygulama kapsamı
 
-- Duyarlı tanıtım ve karşılama sayfası
-- Misafir çalışma alanı
-- Supabase yapılandırıldığında anonim misafir oturumu
-- E-posta/şifre ile kayıt ve giriş akışı
-- Misafir hesabını e-posta kimliğine dönüştürme akışı
-- Anı, özel tarih, hayal ve geleceğe mektup taslağı
-- İçerik görünürlüğü seçenekleri: yalnızca ben, seçtiklerim, üyeler, herkes
-- Herkese açık topluluk gönderileri için açık yayın onayı
-- Herkese açık sohbet salonu arayüzü ve Realtime bağlantısı
-- Kişisel içerik tabloları, roller, şikâyet kayıtları ve özel medya deposu için SQL/RLS migration'ı
+### Hazır ön yüz ve Supabase bağlantı kodu
+- Duyarlı karşılama ve ürün tanıtım sayfası
+- Misafir çalışma alanı ve misafir kullanım sınırları
+- Anı, özel tarih ve hayal kayıtları
+- Geleceğe mektup ve zaman kapsülü
+- Her içerik için görünürlük tercihi: yalnızca ben, seçtiklerim, üyeler, herkes
+- Herkese açık topluluk akışı ve gönderi yayımlarken açık onay
+- Ziyaretçilerin katılabildiği açık sohbet salonu arayüzü
+- Supabase anonim misafir oturumu, e-posta kayıt/giriş akışı ve misafir hesabını kalıcı hesaba dönüştürme
+- Bulut veritabanına kayıt ve açık sohbet için Realtime istemci bağlantıları
+- Yönetici/moderatör rolüyle korunan ayrı yönetim paneli
 
-## Dosya yapısı
+### Güvenlik ve veri modeli
+- PostgreSQL tabloları ve Row Level Security (RLS) politikaları
+- Kullanıcı rolü ve yetki modeli
+- Özel medya bucket'ı
+- İçerik paylaşım izinleri
+- Topluluk ve sohbet için hız sınırları
+- Şikâyet kayıtları
+- Geleceğe mektupların başlık/tarih metaverisi ile mektup gövdesinin ayrılması; gövde, veritabanı kuralı gereği açılma anından önce okunamaz
+- Yönetici kullanıcı dizini ve rol değiştirme işlemlerinin sunucu tarafında rol kontrolü
 
-- `index.html` — karşılama sayfası ve uygulama kabuğu
-- `styles.css` — görsel sistem ve mobil düzen
-- `app.js` — ön yüz, misafir ve Supabase istemcisi akışları
+## Dosyalar
+- `index.html` — karşılama sayfası ve kullanıcı alanı
+- `styles.css` — tasarım ve mobil düzen
+- `app.js` — misafir, üyelik, içerik ve açık sohbet akışları
 - `supabase-config.js` — Project URL ve publishable key için tarayıcı yapılandırması
-- `supabase/migrations/20261223000100_initial_schema.sql` — veri modeli, RLS kuralları, medya deposu ve sohbet odası
+- `supabase/migrations/20261223000100_initial_schema.sql` — veritabanı, RLS ve özel depolama kuralları
 - `supabase/SETUP.md` — Supabase kurulum adımları
-- `events.json` — eski prototipten kalan dosya; yeni uygulama tarafından kullanılmıyor
+- `admin.html`, `admin.css`, `admin.js` — rol kontrollü yönetim paneli
+- `events.json` — önceki prototipten kalan dosya; yeni uygulamada kullanılmıyor
 
-## Supabase bağlantısı
+## Canlıya alma durumu
 
-Henüz bir Supabase projesinin URL/key bilgileri bu depoya girilmedi. Bu nedenle gerçek kimlik doğrulama, bulut kayıtları ve canlı sohbet ancak `supabase-config.js` yapılandırılıp SQL migration çalıştırıldıktan sonra açılır. Adımlar için [supabase/SETUP.md](supabase/SETUP.md) dosyasını izleyin.
+Supabase istemci entegrasyonu ve SQL migration dosyası hazırlandı; ancak bu depo henüz senin adına oluşturulmuş bir Supabase projesine bağlanmadı ve migration gerçek bir veritabanında çalıştırılmadı.
 
-Yalnızca tarayıcıda kullanılmak üzere tasarlanmış publishable key kullanılmalıdır. `service_role` veya secret key kesinlikle tarayıcıya ya da GitHub deposuna konulmamalıdır.
+Bu nedenle:
+- `supabase-config.js` içindeki Project URL ve publishable key alanları boş olduğu sürece uygulama yerel misafir önizleme modunda çalışır.
+- Gerçek kayıt/giriş, anonim hesap, bulut anı saklama ve canlı sohbet; Supabase projesi oluşturulup migration çalıştırıldıktan ve yapılandırma tamamlandıktan sonra kullanılabilir.
+- Yönetim paneli, ilk kalıcı hesabına yönetici rolü verildikten sonra açılır.
+- CAPTCHA entegrasyonu, SMTP yapılandırması ve canlı güvenlik testleri yayına çıkmadan önce tamamlanmalıdır.
 
-## Henüz tamamlanmayan üretim işleri
+Kurulum için [supabase/SETUP.md](supabase/SETUP.md) dosyasını izle.
 
-Bu depo henüz üretime hazır, tam kapsamlı bir sosyal ağ değildir.
-
-- Yönetim paneli arayüzü ve yöneticiye ilk rol ataması
-- Özel mesajlar, grup sohbetleri, arkadaşlık/izin yönetimi
-- Gerçek zamanlı moderasyon arayüzü ve şikâyet kuyruğu
-- Profil ve medya yükleme ekranları
-- Misafir/üyelik ekranlarında hesap silme, veri dışa aktarma ve şifre sıfırlama
-- Geleceğe mektup için veritabanı seviyesinde zaman kilidi ve güvenli açılma akışı
-- Gerçek medya dosyaları için kullanıcı arayüzü ve imzalı paylaşım bağlantıları
-- Canlıya çıkmadan önce CAPTCHA, e-posta gönderim sağlayıcısı, rate limit ve güvenlik testleri
+## Henüz geliştirilmesi gerekenler
+- Üyeler arası özel mesajlaşma ve grup sohbeti arayüzü (veri modeli hazır)
+- Profil düzenleme, arkadaş/izin yönetimi ve engelleme akışları
+- Fotoğraf, video ve ses yükleme arayüzü
+- Yönetim panelinde daha kapsamlı üye işlemleri ve denetim kayıtları
+- Şikâyet için kullanıcı arayüzü ve itiraz akışı
+- Geleceğe mektup açıldığında bildirim/e-posta gönderimi
+- Veri dışa aktarma, hesap silme ve saklama süreleri
+- Canlı ortamda CAPTCHA, SMTP, rate-limit ve güvenlik testlerinin tamamlanması
 
 **Gizlilik ilkesi:** Üyelik, içerikleri otomatik olarak yayımlamaz. Her içerik sahibi tarafından açıkça paylaşılmadıkça özel kalmalıdır.
