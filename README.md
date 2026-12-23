@@ -17,6 +17,7 @@ Zamantarlık; insanların anılarını saklayabildiği, geleceğe mektuplar bır
 - Ziyaretçilerin katılabildiği açık sohbet salonu ve üyeler için bire bir özel mesaj arayüzü
 - Üye arama, profil görünürlüğü ve kullanıcı adı ayarları
 - Supabase anonim misafir oturumu, e-posta kayıt/giriş akışı ve misafir hesabını kalıcı hesaba dönüştürme
+- Misafir kotalarının veritabanı tetikleyicileriyle de uygulanması (3 anı, 2 özel gün, 1 hayal, 1 mektup; günde 2 açık topluluk gönderisi)
 - Bulut veritabanına kayıt ve açık sohbet için Realtime istemci bağlantıları
 - Yönetici/moderatör rolüyle korunan ayrı yönetim paneli
 
@@ -26,6 +27,7 @@ Zamantarlık; insanların anılarını saklayabildiği, geleceğe mektuplar bır
 - Özel medya bucket'ı
 - İçerik paylaşım izinleri
 - Topluluk ve sohbet için hız sınırları
+- Açık topluluk gönderileri için onay gerektiren sunucu RPC işlemi
 - Şikâyet kayıtları
 - Geleceğe mektupların başlık/tarih metaverisi ile mektup gövdesinin ayrılması; gövde, veritabanı kuralı gereği açılma anından önce okunamaz
 - Yönetici kullanıcı dizini ve rol değiştirme işlemlerinin sunucu tarafında rol kontrolü
