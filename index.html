@@ -214,9 +214,9 @@
       <h2 id="modalTitle">Kendi zaman köşeni oluştur.</h2>
       <p class="modal-description" id="modalDescription">Anılarını saklamak için sana ait bir alan aç.</p>
       <form id="authForm">
-        <label id="nameField" hidden>Adın veya kullanıcı adın<input type="text" autocomplete="nickname" placeholder="Nasıl hitap edelim?"></label>
-        <label>E-posta adresin<input type="email" autocomplete="email" placeholder="ornek@eposta.com" required></label>
-        <label>Şifren<input type="password" autocomplete="current-password" placeholder="En az 8 karakter" minlength="8" required></label>
+        <label id="nameField" hidden>Adın veya kullanıcı adın<input id="authDisplayName" name="display_name" type="text" autocomplete="nickname" placeholder="Nasıl hitap edelim?"></label>
+        <label id="emailField">E-posta adresin<input id="authEmail" name="email" type="email" autocomplete="email" placeholder="ornek@eposta.com" required></label>
+        <label id="passwordField">Şifren<input id="authPassword" name="password" type="password" autocomplete="current-password" placeholder="En az 8 karakter" minlength="8" required></label>
         <button class="button button-primary button-large modal-submit" id="authSubmit" type="submit">Hesap oluştur</button>
       </form>
       <p class="modal-disclaimer" id="modalDisclaimer">Üyelik altyapısı henüz bağlanmadı. Bu ekran tasarım önizlemesidir; bilgiler gönderilmez veya saklanmaz.</p>
@@ -224,6 +224,8 @@
     </section>
   </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase-config.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
