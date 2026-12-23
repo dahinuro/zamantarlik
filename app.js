@@ -173,10 +173,10 @@ async function refreshAdminLink(){
  }catch(error){console.warn("Yönetim bağlantısı doğrulanamadı:",error.message)}
 }
 function updateAccountUI(){
- const member=publicUser(),userName=profileCache?.display_name||authUser?.user_metadata?.display_name||authUser?.email?.split("@")[0]||"Üye";
+ const member=publicUser(),userName=profileCache?.display_name||authUser?.user_metadata?.display_name||authUser?.email?.split("@")[0]||(authUser?"Zamantarlık kullanıcısı":"Misafir");
  $("#previewIdentityLabel").innerHTML='<span class="live-dot"></span> '+(member?"ÜYE ALANI":authUser?"MİSAFİR ALANI":"YEREL ÖNİZLEME");
- $("#guestDisplayName").textContent=member?userName:"Misafir";
- $("#guestAvatar").textContent=(member?userName:"M").slice(0,1).toLocaleUpperCase("tr-TR");
+ $("#guestDisplayName").textContent=userName;
+ $("#guestAvatar").textContent=userName.slice(0,1).toLocaleUpperCase("tr-TR");
  $("#guestAccountType").textContent=member?"Kalıcı hesabın":"Geçici alanın";
  $("#guestLimitBanner").hidden=member;
  $("#previewUpgradeButton").hidden=member;
@@ -275,9 +275,11 @@ function dmThreadList(){
 }
 function locked(title,description){return '<div class="locked-panel"><span>♧</span><h3>'+esc(title)+' üyelikle açılacak</h3><p>'+esc(description)+'</p><button class="button button-primary button-small" data-open="register">Ücretsiz üyelik oluştur ↗</button></div>'}
 function profileView(){
- if(!publicUser())return '<section class="preview-panel">'+locked("Profil ayarları","Görünen adını ve profil görünürlüğünü yönetmek için kalıcı üyelik oluştur.")+'</section>';
+ if(!authUser)return '<section class="preview-panel">'+locked("Profil ayarları","Profilini oluşturmak için önce misafir olarak içeri gir.")+'</section>';
  const p=profileCache||{};
- return '<section class="preview-panel"><div class="preview-toolbar"><h2>Profil bilgilerin</h2><span class="record-badge">SANA AİT</span></div><p class="panel-subtitle">Profilin, içeriklerinin gizliliğinden ayrı yönetilir. Profilini üyelere açman anılarını otomatik olarak yayımlamaz.</p><form id="profileForm" class="entry-form"><div class="form-grid"><div class="form-field full"><label>GÖRÜNEN AD</label><input name="display_name" maxlength="60" minlength="1" value="'+esc(p.display_name||"")+'" required></div><div class="form-field full"><label>KULLANICI ADI</label><input name="username" maxlength="24" minlength="3" pattern="[a-z0-9_]{3,24}" value="'+esc(p.username||"")+'" placeholder="ornek_kullanici"><small class="field-help">3–24 karakter; küçük harf, rakam ve alt çizgi. Kullanıcı adına göre diğer üyeler seni bulabilir.</small></div><div class="form-field full"><label>KISA TANITIM</label><textarea name="bio" maxlength="280" placeholder="Kendinden kısaca bahset…">'+esc(p.bio||"")+'</textarea></div><div class="form-field full"><label>PROFİLİNİ KİMLER GÖREBİLİR?</label><select name="visibility"><option value="private" '+(p.visibility==="private"?"selected":"")+'>Yalnızca ben</option><option value="members" '+((p.visibility||"members")==="members"?"selected":"")+'>Üyeler</option><option value="public" '+(p.visibility==="public"?"selected":"")+'>Herkes</option></select></div></div><div class="form-actions"><span class="form-hint">Profil görünürlüğü, anıların için seçtiğin paylaşım ayarlarını değiştirmez.</span><button type="submit" class="small-button dark">Profili kaydet</button></div></form></section>'+
+ const member=publicUser();
+ return (member?"":'<section class="preview-panel"><div class="preview-toolbar"><h2>Misafir profilin</h2><span class="record-badge">GEÇİCİ HESAP</span></div><p class="panel-subtitle">Sitede bulunduğun süre boyunca kendine bir görünen ad ve kullanıcı adı seçebilirsin. Bu bilgiler misafir hesabında saklanır. İstediğin zaman bu ekrandan kalıcı üyeliğe geçebilirsin.</p><button class="button button-primary button-small" data-open="register">E-posta ile kalıcı üyeliğe geç ↗</button></section>')+
+ '<section class="preview-panel"><div class="preview-toolbar"><h2>Profil bilgilerin</h2><span class="record-badge">SANA AİT</span></div><p class="panel-subtitle">Profilin, içeriklerinin gizliliğinden ayrı yönetilir. Profilini üyelere açman anılarını otomatik olarak yayımlamaz.</p><form id="profileForm" class="entry-form"><div class="form-grid"><div class="form-field full"><label>GÖRÜNEN AD</label><input name="display_name" maxlength="60" minlength="1" value="'+esc(p.display_name||"")+'" required></div><div class="form-field full"><label>KULLANICI ADI</label><input name="username" maxlength="24" minlength="3" pattern="[a-z0-9_]{3,24}" value="'+esc(p.username||"")+'" placeholder="ornek_kullanici"><small class="field-help">3–24 karakter; küçük harf, rakam ve alt çizgi. Kullanıcı adına göre diğer üyeler seni bulabilir.</small></div><div class="form-field full"><label>KISA TANITIM</label><textarea name="bio" maxlength="280" placeholder="Kendinden kısaca bahset…">'+esc(p.bio||"")+'</textarea></div><div class="form-field full"><label>PROFİLİNİ KİMLER GÖREBİLİR?</label><select name="visibility"><option value="private" '+(p.visibility==="private"?"selected":"")+'>Yalnızca ben</option><option value="members" '+((p.visibility||"members")==="members"?"selected":"")+'>Üyeler</option><option value="public" '+(p.visibility==="public"?"selected":"")+'>Herkes</option></select></div></div><div class="form-actions"><span class="form-hint">Profil görünürlüğü, anıların için seçtiğin paylaşım ayarlarını değiştirmez.</span><button type="submit" class="small-button dark">Profili kaydet</button></div></form></section>'+
  '<section class="preview-panel"><h3>Gizlilik nasıl çalışır?</h3><p class="panel-subtitle">Profilini gizli tutarsan üye aramasında görünmezsin. Üyelere açarsan yalnızca kalıcı üyeler profilini bulabilir. Herkese açarsan ziyaretçiler de profil bilgilerini görebilir. Anıların, tarihlerinin ve mektuplarının görünürlüğü yine kendi ayarlarına bağlıdır.</p></section>';
 }
 function memberChatSection(){
@@ -342,7 +344,7 @@ return '<section class="preview-panel"><div class="preview-toolbar"><h2>Açık S
  memberChatSection();
 }
 function render(v){view=v;nav();let names={profile:["Profilim","Görünen adını ve profil görünürlüğünü yönet."],overview:["Hoş geldin, misafir.","Bugün saklamak istediğin küçük bir an var mı?"],memories:["Anı defterim","Küçük anlar, büyük hatıralar."],dates:["Özel günlerim","Senin için anlamı olan tarihler."],dreams:["Hayallerim","Yarın için kendine bir yer aç."],letters:["Geleceğe mektup","Bugünkü senden yarına bir selam."],community:["Topluluk","Birlikte paylaşmak isteyenler için."],chat:["Sohbet","Yeni dostluklar için güvenli bir alan."]};$("#previewTitle").textContent=names[v][0];$("#previewSubtitle").textContent=names[v][1];let h="";
-if(v==="overview")h=overview();
+if(v==="overview"){h=overview();const greeting=profileCache?.display_name||authUser?.user_metadata?.display_name||authUser?.email?.split("@")[0];if(greeting)names.overview[0]="Hoş geldin, "+greeting+".";}
 if(v==="profile")h=profileView();
 if(v==="memories")h=bar("Anı defterim",S.memories.length+(publicUser()?" anı":"/3 anı"))+((!publicUser()&&S.memories.length>=3)?'<div class="guest-limit-banner"><div><strong>Misafir anı sınırına ulaştın.</strong><p>Daha fazla anı için ücretsiz hesabını oluştur.</p></div><button data-open="register">Üyeliğe geç ↗</button></div>':'<div class="preview-toolbar"><span></span><button class="preview-add" data-action="memory">+ Anı ekle</button></div>')+list(S.memories,"ANI","İlk anın için yer hazır","Bir fotoğrafın arkasındaki hikâyeyi ya da aklında kalan bir günü yaz.");
 if(v==="dates")h=bar("Özel günlerim",S.dates.length+(publicUser()?" tarih":"/2 tarih"))+'<div class="preview-toolbar"><span></span><button class="preview-add" data-action="date">+ Tarih ekle</button></div>'+list([...S.dates].sort((a,b)=>a.date.localeCompare(b.date)),"TAKVİM","Takviminde henüz özel gün yok","Senin için anlamı olan bir tarihi ekle.");
@@ -427,7 +429,7 @@ document.addEventListener("click",e=>{const dm=e.target.closest("[data-open-memb
  })().catch(err=>{console.error(err);toast("Mektup silinemedi: "+err.message)});
 }});
 $("#previewContent").addEventListener("submit",async e=>{e.preventDefault();let f=e.target,d=new FormData(f);if(f.id==="profileForm"){
- if(!db||!publicUser())return toast("Profil ayarları için giriş yapmalısın.");
+ if(!db||!authUser)return toast("Profilini kaydetmek için önce misafir veya üye oturumu açmalısın.");
  const username=String(d.get("username")||"").trim().toLowerCase();
  const display_name=String(d.get("display_name")||"").trim();
  const bio=String(d.get("bio")||"").trim();
