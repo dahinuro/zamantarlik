@@ -130,6 +130,7 @@ create table if not exists public.chat_messages (
   id uuid primary key default gen_random_uuid(),
   room_id uuid not null references public.chat_rooms(id) on delete cascade,
   sender_id uuid not null references auth.users(id) on delete cascade,
+  sender_display_name text not null default 'Misafir' check (char_length(sender_display_name) between 1 and 60),
   body text not null check (char_length(body) between 1 and 2000),
   created_at timestamptz not null default now(),
   edited_at timestamptz,
@@ -209,6 +210,54 @@ create trigger on_auth_user_created_zamantarlik
   after insert on auth.users
   for each row execute procedure public.handle_new_user();
 
+
+create or replace function private.can_moderate()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $
+  select exists (
+    select 1 from public.user_roles
+    where user_id = (select auth.uid()) and role in ('admin','moderator')
+  );
+$;
+grant execute on function private.can_moderate() to authenticated;
+
+create or replace function public.prepare_chat_message()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  recent_count integer;
+  profile_name text;
+begin
+  select p.display_name into profile_name
+  from public.profiles p where p.id = new.sender_id;
+
+  new.sender_display_name := left(coalesce(nullif(trim(profile_name), ''), 'Misafir'), 60);
+
+  select count(*) into recent_count
+  from public.chat_messages m
+  where m.sender_id = new.sender_id
+    and m.created_at > now() - interval '10 seconds';
+
+  if recent_count >= 4 then
+    raise exception 'Çok hızlı mesaj gönderiyorsun. Biraz bekleyip yeniden dene.';
+  end if;
+
+  return new;
+end;
+$;
+
+drop trigger if exists prepare_zamantarlik_chat_message on public.chat_messages;
+create trigger prepare_zamantarlik_chat_message
+before insert on public.chat_messages
+for each row execute procedure public.prepare_chat_message();
+
 -- Enable RLS on every user-facing table.
 alter table public.profiles enable row level security;
 alter table public.user_roles enable row level security;
@@ -241,7 +290,7 @@ with check (id = (select auth.uid()));
 drop policy if exists "users can read own role assignments" on public.user_roles;
 create policy "users can read own role assignments"
 on public.user_roles for select to authenticated
-using (user_id = (select auth.uid()) or (select private.is_admin()));
+using (user_id = (select auth.uid()) or (select private.can_moderate()));
 
 -- Memories: owner can do everything; other viewers only see explicitly allowed rows.
 drop policy if exists "memories visible by chosen audience" on public.memories;
