@@ -32,7 +32,20 @@ if(v==="community")h=locked("Topluluk","Toplulukları keşfetmek ve herkese aç�
 if(v==="chat")h=locked("Sohbet","Özel mesajlar, grup sohbetleri ve çevrimiçi durum hesap ve güvenlik altyapısı hazır olduğunda açılacak.");
 $("#previewContent").innerHTML=h}
 function openEntry(k){let key=cfg[k][6];if(S[key].length>=({memories:3,dates:2,dreams:1}[key])){toast("Misafir kullanım sınırına ulaştın. Kalıcı hesabınla daha fazlasını biriktirebilirsin.");modalOpen("register");return}let f=form(k);if(view==="overview")$("#previewContent").insertAdjacentHTML("afterbegin",f);else $("#previewContent").innerHTML=f+$("#previewContent").innerHTML;$("#entryForm input")?.focus()}
-function modalOpen(m){mode=m;let r=m==="register";$("#modalEyebrow").textContent=r?"KENDİ ZAMAN KÖŞEN":"YENİDEN HOŞ GELDİN";$("#modalTitle").textContent=r?"Kendi alanını oluştur.":"Zaman köşene dön." ;$("#modalDescription").textContent=r?"Anılarını biriktirmek için sana ait bir hesap aç.":"Sakladığın anılar seni bekliyor." ;$("#nameField").hidden=!r;$("#authSubmit").textContent=r?"Hesap oluştur":"Giriş yap";$("#modalSwitch").textContent=r?"Zaten hesabın var mı? Giriş yap":"Henüz hesabın yok mu? Ücretsiz katıl";$("#modalBackdrop").hidden=false;document.body.style.overflow="hidden"}
+function modalOpen(m){
+mode=m;
+const privacy=m==="privacy", reg=m==="register";
+$("#modalEyebrow").textContent=privacy?"GİZLİLİK YAKLAŞIMIMIZ":reg?"KENDİ ZAMAN KÖŞEN":"YENİDEN HOŞ GELDİN";
+$("#modalTitle").textContent=privacy?"Anıların senin kontrolünde.":reg?"Kendi alanını oluştur.":"Zaman köşene dön.";
+$("#modalDescription").textContent=privacy?"Yeni içerikler varsayılan olarak özel tutulur. Her anı için görünürlüğü ayrı ayrı seçebilir; herkese açık, yalnızca üyeler, seçtiğin kişiler veya sadece kendin için ayarlayabilirsin. Gizli içerikler herkese açık alanlarda gösterilmez.":reg?"Anılarını biriktirmek için sana ait bir hesap aç.":"Sakladığın anılar seni bekliyor.";
+$("#authForm").hidden=privacy;
+$("#modalSwitch").hidden=privacy;
+$("#modalDisclaimer").textContent=privacy?"Gizlilik ve erişim kuralları gerçek hesap altyapısı bağlandığında sunucu tarafında da uygulanacak.": "Üyelik altyapısı henüz bağlanmadı. Bu ekran tasarım önizlemesidir; bilgiler gönderilmez veya saklanmaz.";
+$("#nameField").hidden=!reg;
+$("#authSubmit").textContent=reg?"Hesap oluştur":"Giriş yap";
+$("#modalBackdrop").hidden=false;
+document.body.style.overflow="hidden";
+}
 function modalClose(){$("#modalBackdrop").hidden=true;document.body.style.overflow=""}
 $("#startGuest").addEventListener("click",enter);$("#startGuest2").addEventListener("click",enter);$("#startGuest3").addEventListener("click",enter);
 $("#backHome").addEventListener("click",e=>{e.preventDefault();home()});$("#previewHome").addEventListener("click",home);
@@ -43,6 +56,5 @@ if(f.id==="letterForm"){let openDate=String(d.get("openDate")||"");if(!openDate|
 $("#modalClose").addEventListener("click",modalClose);$("#modalBackdrop").addEventListener("click",e=>{if(e.target.id==="modalBackdrop")modalClose()});$("#modalSwitch").addEventListener("click",()=>modalOpen(mode==="register"?"login":"register"));
 $("#authForm").addEventListener("submit",e=>{e.preventDefault();toast("Üyelik servisi henüz bağlanmadı. Bilgilerin gönderilmedi.")});
 $("#mobileMenuButton").addEventListener("click",()=>{$(".main-nav").classList.toggle("open")});$$(".main-nav a").forEach(a=>a.addEventListener("click",()=>$(".main-nav").classList.remove("open")));
-$$("[data-open]").forEach(b=>b.addEventListener("click",()=>modalOpen(b.dataset.open)));
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#modalBackdrop").hidden)modalClose()});$("#yearNow").textContent=new Date().getFullYear();
 })();
