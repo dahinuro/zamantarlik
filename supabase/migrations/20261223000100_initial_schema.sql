@@ -212,7 +212,7 @@ as $$
   );
 $$;
 
-grant execute on function private.is_admin() to anon, authenticated;
+grant execute on function private.is_admin() to authenticated;
 grant execute on function private.can_moderate() to anon, authenticated;
 grant execute on function private.is_room_member(uuid) to anon, authenticated;
 
@@ -599,6 +599,11 @@ begin
 end;
 $$;
 grant execute on function public.open_direct_room(uuid) to authenticated;
+revoke all on function public.admin_user_directory(text) from public;
+revoke all on function public.admin_set_user_role(uuid, public.app_role) from public;
+revoke all on function public.search_members(text) from public;
+revoke all on function public.open_direct_room(uuid) from public;
+
 
 -- ---------------------------------------------------------------------------
 -- Row-level security
