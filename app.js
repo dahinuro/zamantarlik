@@ -7,7 +7,8 @@ function readState(key){
  return {memories:[],dates:[],dreams:[],letter:null};
 }
 let S=readState(K),view="overview",mode="register",timer;
-function guestCreatedToday(key){const start=new Date();start.setHours(0,0,0,0);return (S[key]||[]).filter(x=>x.createdAt&&new Date(x.createdAt)>=start).length}\nfunction switchStorage(user,preserveBaseGuest=false){
+function guestCreatedToday(key){const start=new Date();start.setHours(0,0,0,0);return (S[key]||[]).filter(x=>x.createdAt&&new Date(x.createdAt)>=start).length}
+function switchStorage(user,preserveBaseGuest=false){
  const next=user?K+":"+user.id:K;
  if(next===storageKey)return;
  const hasScoped=localStorage.getItem(next)!==null;
