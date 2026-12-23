@@ -117,7 +117,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   actual_owner uuid;
 begin
@@ -133,7 +133,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 drop trigger if exists validate_zamantarlik_content_share_owner on public.content_shares;
 create trigger validate_zamantarlik_content_share_owner
 before insert or update on public.content_shares
@@ -156,7 +156,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare recent_count integer;
 begin
   select count(*) into recent_count
@@ -168,7 +168,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 drop trigger if exists limit_zamantarlik_community_posts on public.community_posts;
 create trigger limit_zamantarlik_community_posts
 before insert on public.community_posts
@@ -284,12 +284,12 @@ language sql
 stable
 security definer
 set search_path = ''
-as $
+as $$
   select exists (
     select 1 from public.user_roles
     where user_id = (select auth.uid()) and role in ('admin','moderator')
   );
-$;
+$$;
 grant execute on function private.can_moderate() to anon, authenticated;
 
 create or replace function public.prepare_chat_message()
@@ -297,7 +297,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   recent_count integer;
   profile_name text;
@@ -318,7 +318,7 @@ begin
 
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists prepare_zamantarlik_chat_message on public.chat_messages;
 create trigger prepare_zamantarlik_chat_message
@@ -498,7 +498,7 @@ language plpgsql
 stable
 security definer
 set search_path = ''
-as $
+as $$
 begin
   if not private.is_admin() then
     raise exception 'Admin role required.';
@@ -524,7 +524,7 @@ begin
     order by u.created_at desc
     limit 100;
 end;
-$;
+$$;
 grant execute on function public.admin_user_directory(text) to authenticated;
 
 create or replace function public.admin_set_user_role(target_user_id uuid, new_role public.app_role)
@@ -532,7 +532,7 @@ returns void
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   admin_count integer;
 begin
@@ -556,7 +556,7 @@ begin
   insert into public.user_roles(user_id, role, granted_by)
   values (target_user_id, new_role, (select auth.uid()));
 end;
-$;
+$$;
 grant execute on function public.admin_set_user_role(uuid, public.app_role) to authenticated;
 
 -- Public lobby and member-only group/direct rooms.
@@ -620,14 +620,14 @@ create or replace function public.guard_chat_message_update()
 returns trigger
 language plpgsql
 set search_path = ''
-as $
+as $$
 begin
   if new.sender_id <> old.sender_id or new.room_id <> old.room_id then
     raise exception 'Chat sender and room cannot be changed.';
   end if;
   return new;
 end;
-$;
+$$;
 drop trigger if exists guard_zamantarlik_chat_message_update on public.chat_messages;
 create trigger guard_zamantarlik_chat_message_update
 before update on public.chat_messages
