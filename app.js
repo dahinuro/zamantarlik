@@ -453,7 +453,7 @@ if(f.id==="communityPostForm"){
  let title=String(d.get("title")||"").trim(),body=String(d.get("body")||"").trim(),consent=d.get("publicConsent")==="on";
  if(!title||!body||!consent)return toast("Yayımlamadan önce açık paylaşım onayını işaretle.");
  if(db&&authUser){
-  const {error}=await db.from("community_posts").insert({author_id:authUser.id,title,body});
+  const {error}=await db.rpc("publish_community_post",{post_title:title,post_body:body,public_consent:consent});
   if(error){console.error(error);return toast("Gönderi yayımlanamadı: "+error.message)}
   await refreshCommunityPosts();$("#previewContent").innerHTML=publicCommunity();toast("Gönderin herkese açık olarak yayımlandı.");
  }else{
