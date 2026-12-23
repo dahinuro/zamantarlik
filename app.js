@@ -197,17 +197,41 @@ function letter(){
  }
  return '<form class="entry-form" id="letterForm"><h3>Gelecekteki kendine ne söylemek istersin?</h3><div class="form-field"><label>MEKTUP BAŞLIĞI</label><input name="title" maxlength="80" required placeholder="Sevgili gelecekteki ben…"></div><div class="form-grid"><div class="form-field"><label>AÇILMA TARİHİ</label><input name="openDate" type="date" min="'+tomorrow()+'" required></div><div class="form-field"><label>GİZLİLİK</label><input value="Yalnızca ben" disabled></div><div class="form-field full"><label>MEKTUBUN</label><textarea name="text" maxlength="3000" required placeholder="Bugün neler hissediyorsun? Gelecekteki kendine ne söylemek istersin?"></textarea></div></div><div class="form-actions"><span class="form-hint">Mektubun gövdesi açılma tarihine kadar sunucu tarafından gizli tutulur.</span><button class="small-button dark">Zaman kapsülünü oluştur</button></div></form>';
 }
-let communityPosts=[],communityLoaded=false,communityLoading=false;
+let communityPosts=[],publicItems=[],communityLoaded=false,communityLoading=false,publicProfileNames=new Map();
 async function refreshCommunityPosts(){
  if(!db)return;
- const {data,error}=await db.from("community_posts").select("id,title,body,created_at,author_id").order("created_at",{ascending:false}).limit(30);
- if(error)throw error;
- communityPosts=data||[];communityLoaded=true;
+ const visibleLevels=publicUser()?["public","members"]:["public"];
+ const [posts,memories,dates,dreams]=await Promise.all([
+  db.from("community_posts").select("id,title,body,created_at,author_id").eq("is_hidden",false).order("created_at",{ascending:false}).limit(30),
+  db.from("memories").select("id,title,body,memory_date,created_at,owner_id,visibility").in("visibility",visibleLevels).order("created_at",{ascending:false}).limit(20),
+  db.from("special_dates").select("id,title,note,event_date,created_at,owner_id,visibility").in("visibility",visibleLevels).order("created_at",{ascending:false}).limit(20),
+  db.from("dreams").select("id,title,note,target_date,created_at,owner_id,visibility").in("visibility",visibleLevels).order("created_at",{ascending:false}).limit(20)
+ ]);
+ const failed=[posts,memories,dates,dreams].find(x=>x.error);
+ if(failed)throw failed.error;
+ communityPosts=posts.data||[];
+ const items=[
+  ...(memories.data||[]).map(x=>({...x,kind:"ANI",body:x.body||"",displayDate:x.memory_date})),
+  ...(dates.data||[]).map(x=>({...x,kind:"ÖZEL GÜN",body:x.note||"",displayDate:x.event_date})),
+  ...(dreams.data||[]).map(x=>({...x,kind:"HAYAL",body:x.note||"",displayDate:x.target_date}))
+ ];
+ publicItems=items.sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)));
+ const ids=[...new Set([...communityPosts.map(x=>x.author_id),...publicItems.map(x=>x.owner_id)].filter(Boolean))];
+ publicProfileNames=new Map();
+ if(ids.length){
+  const profileResult=await db.from("profiles").select("id,username,display_name").in("id",ids);
+  if(profileResult.error)throw profileResult.error;
+  publicProfileNames=new Map((profileResult.data||[]).map(x=>[x.id,x.display_name||x.username||"Zamantarlık üyesi"]));
+ }
+ communityLoaded=true;
 }
 function publicCommunity(){
- const posts=communityPosts.length?communityPosts.map(p=>'<article class="public-post"><div class="public-post-avatar">'+(p.author_id===authUser?.id?'S':'✳')+'</div><div class="public-post-content"><strong>'+(p.author_id===authUser?.id?'Sen':'Zamantarlık üyesi')+' <span>· '+esc(date(String(p.created_at).slice(0,10)))+'</span></strong><h3>'+esc(p.title)+'</h3><p>'+esc(p.body)+'</p><small>HERKESE AÇIK PAYLAŞIM</small></div></article>').join('')
- : '<article class="community-access-note">Henüz yayınlanmış bir topluluk hikâyesi yok. İlk paylaşım sana ait olabilir.</article>';
- return '<section class="preview-panel"><div class="preview-toolbar"><h2>Herkese açık paylaşımlar</h2><span class="record-badge">ZİYARETÇİLERE AÇIK</span></div><p class="panel-subtitle">Yalnızca sahiplerinin herkese açık yayınlamayı seçtiği gönderiler burada görünür.</p>'+posts+'</section>'+
+ const posts=communityPosts.map(p=>'<article class="public-post"><div class="public-post-avatar">'+(p.author_id===authUser?.id?'S':'✳')+'</div><div class="public-post-content"><strong>'+esc(p.author_id===authUser?.id?'Sen':publicProfileNames.get(p.author_id)||'Zamantarlık üyesi')+' <span>· '+esc(date(String(p.created_at).slice(0,10)))+'</span></strong><h3>'+esc(p.title)+'</h3><p>'+esc(p.body)+'</p><small>HERKESE AÇIK TOPLULUK GÖNDERİSİ</small></div></article>').join('');
+ const items=publicItems.map(x=>'<article class="public-post"><div class="public-post-avatar">'+(x.kind==="ANI"?'✎':x.kind==="ÖZEL GÜN"?'▦':'✧')+'</div><div class="public-post-content"><strong>'+esc(publicProfileNames.get(x.owner_id)||'Zamantarlık üyesi')+' <span>· '+esc(date(x.displayDate||String(x.created_at).slice(0,10)))+'</span></strong><h3>'+esc(x.title)+'</h3><p>'+esc(x.body)+'</p><small>'+esc(x.kind)+' · '+(x.visibility==="members"?"ÜYELERE AÇIK":"HERKESE AÇIK")+'</small></div></article>').join('');
+ return '<section class="preview-panel"><div class="preview-toolbar"><h2>Herkese açık paylaşımlar</h2><span class="record-badge">ZİYARETÇİLERE AÇIK</span></div><p class="panel-subtitle">Yalnızca sahiplerinin yayınlanmasına izin verdiği gönderiler ve anılar burada görünür.</p>'+
+ (posts||'<div class="community-access-note">Henüz topluluk gönderisi yok.</div>')+
+ (items?'<div class="dm-list-heading">YAYINLANAN ANILAR, TARİHLER VE HAYALLER</div>'+items:'')+
+ '</section>'+
  '<section class="preview-panel"><h3>Senin hikâyen de burada yer alabilir.</h3><p class="panel-subtitle">Yayınlamadan önce bu gönderinin herkese açık olacağını onaylaman gerekir.</p>'+
  '<form class="entry-form" id="communityPostForm"><div class="form-field"><label>GÖNDERİ BAŞLIĞI</label><input name="title" maxlength="140" required placeholder="Hikâyene bir başlık ver"></div><div class="form-field"><label>HİKÂYEN</label><textarea name="body" maxlength="5000" required placeholder="Paylaşmak istediğin anı, düşünceyi veya hikâyeyi anlat…"></textarea></div><label class="public-confirm"><input type="checkbox" name="publicConsent" required> Bu gönderiyi herkese açık olarak yayımladığımı anlıyorum.</label><div class="form-actions"><span class="form-hint">Özel anıların otomatik olarak burada görünmez.</span><button class="small-button dark">Herkese açık yayımla</button></div></form></section>'+
  '<div class="community-access-note">Gizli anılar, özel mektuplar ve kişisel tarihler bu alana otomatik aktarılmaz. Herkese açık paylaşım ayrı ve bilinçli bir seçimdir.</div>';
