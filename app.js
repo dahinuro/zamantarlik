@@ -6,9 +6,117 @@ try{const x=JSON.parse(localStorage.getItem(K)||"null");if(x)S={memories:(x.memo
 const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const date=x=>x?new Intl.DateTimeFormat("tr-TR",{day:"numeric",month:"long",year:"numeric"}).format(new Date(x+"T12:00:00")):"";
 const today=()=>new Date().toISOString().slice(0,10);
+const CLOUD_CFG=window.ZAMANTARLIK_CONFIG||{};
+const db=(window.supabase&&window.supabase.createClient&&CLOUD_CFG.url&&CLOUD_CFG.publishableKey)
+  ? window.supabase.createClient(CLOUD_CFG.url,CLOUD_CFG.publishableKey,{auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:true}})
+  : null;
+const PENDING_PASSWORD_KEY="zamantarlik_pending_password_setup";
+const PUBLIC_LOBBY_ID="11111111-1111-4111-8111-111111111111";
+let authUser=null, chatChannel=null, chatLoading=false;
+function newId(){return crypto.randomUUID?crypto.randomUUID():"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==="x"?r:(r&3|8)).toString(16)})}
+function cloudReady(){return !!db}
+function publicUser(){return !!authUser&&!authUser.is_anonymous}
+async function pullCloudData(){
+ if(!db||!authUser)return;
+ const uid=authUser.id;
+ const results=await Promise.all([
+  db.from("memories").select("id,title,body,memory_date,visibility,created_at").eq("owner_id",uid).order("memory_date",{ascending:false}),
+  db.from("special_dates").select("id,title,note,event_date,visibility,created_at").eq("owner_id",uid).order("event_date",{ascending:true}),
+  db.from("dreams").select("id,title,note,target_date,visibility,created_at").eq("owner_id",uid).order("created_at",{ascending:false}),
+  db.from("future_letters").select("id,title,body,open_at,created_at").eq("owner_id",uid).order("created_at",{ascending:false}).limit(1)
+ ]);
+ const err=results.find(r=>r.error);
+ if(err)throw err.error;
+ const [m,d,g,l]=results;
+ const hasLocal=S.memories.length||S.dates.length||S.dreams.length||S.letter;
+ if(!m.data.length&&!d.data.length&&!g.data.length&&!l.data.length&&hasLocal){
+   await pushLocalToCloud();
+   return;
+ }
+ S.memories=m.data.map(x=>({id:x.id,title:x.title,text:x.body,date:x.memory_date,visibility:x.visibility,createdAt:x.created_at}));
+ S.dates=d.data.map(x=>({id:x.id,title:x.title,text:x.note,date:x.event_date,visibility:x.visibility,createdAt:x.created_at}));
+ S.dreams=g.data.map(x=>({id:x.id,title:x.title,text:x.note,date:x.target_date,visibility:x.visibility,createdAt:x.created_at}));
+ S.letter=l.data.length?{id:l.data[0].id,title:l.data[0].title,text:l.data[0].body,openDate:String(l.data[0].open_at).slice(0,10),createdAt:l.data[0].created_at}:null;
+ save();
+}
+async function pushLocalToCloud(){
+ if(!db||!authUser)return;
+ const uid=authUser.id;
+ for(const x of S.memories){x.id=x.id||newId();const {error}=await db.from("memories").upsert({id:x.id,owner_id:uid,title:x.title,body:x.text||"",memory_date:x.date||today(),visibility:x.visibility||"private"},{onConflict:"id"});if(error)throw error}
+ for(const x of S.dates){x.id=x.id||newId();const {error}=await db.from("special_dates").upsert({id:x.id,owner_id:uid,title:x.title,note:x.text||"",event_date:x.date||today(),visibility:x.visibility||"private"},{onConflict:"id"});if(error)throw error}
+ for(const x of S.dreams){x.id=x.id||newId();const {error}=await db.from("dreams").upsert({id:x.id,owner_id:uid,title:x.title,note:x.text||"",target_date:x.date||null,visibility:x.visibility||"private"},{onConflict:"id"});if(error)throw error}
+ if(S.letter&&!S.letter.id){S.letter.id=newId();const {error}=await db.from("future_letters").insert({id:S.letter.id,owner_id:uid,title:S.letter.title,body:S.letter.text,open_at:new Date(S.letter.openDate+"T23:59:00").toISOString()});if(error)throw error}
+ save();
+}
+async function saveCloudItem(kind,item){
+ if(!db||!authUser)return;
+ let table,row;
+ if(kind==="memory"){table="memories";row={id:item.id,owner_id:authUser.id,title:item.title,body:item.text||"",memory_date:item.date||today(),visibility:item.visibility||"private"}}
+ if(kind==="date"){table="special_dates";row={id:item.id,owner_id:authUser.id,title:item.title,note:item.text||"",event_date:item.date||today(),visibility:item.visibility||"private"}}
+ if(kind==="dream"){table="dreams";row={id:item.id,owner_id:authUser.id,title:item.title,note:item.text||"",target_date:item.date||null,visibility:item.visibility||"private"}}
+ if(kind==="letter"){table="future_letters";row={id:item.id,owner_id:authUser.id,title:item.title,body:item.text,open_at:new Date(item.openDate+"T23:59:00").toISOString()}}
+ if(!table)return;
+ const {error}=await db.from(table).upsert(row,{onConflict:"id"});
+ if(error)throw error;
+}
+async function ensureGuestSession(){
+ if(!db)return;
+ const {data,error}=await db.auth.getSession();
+ if(error)throw error;
+ if(data.session)authUser=data.session.user;
+ else{
+  const result=await db.auth.signInAnonymously();
+  if(result.error)throw result.error;
+  authUser=result.data.user;
+ }
+ await pullCloudData();
+}
+async function initializeCloud(){
+ if(!db)return;
+ const {data,error}=await db.auth.getSession();
+ if(error){console.warn("Zamantarlık oturum okunamadı:",error.message);return}
+ authUser=data.session?.user||null;
+ db.auth.onAuthStateChange((event,session)=>{
+   authUser=session?.user||null;
+   if(session?.user){
+     setTimeout(async()=>{
+       try{await pullCloudData();if(PENDING_PASSWORD_KEY&&localStorage.getItem(PENDING_PASSWORD_KEY)==="1"&&!authUser?.is_anonymous){modalOpen("set-password")}}
+       catch(err){console.error(err);toast("Hesap verileri yüklenemedi. Bağlantını kontrol et.")}
+       if(!$("#appPreview").hidden)render(view);
+     },0);
+   }
+ });
+ if(authUser){
+   try{await pullCloudData();if(localStorage.getItem(PENDING_PASSWORD_KEY)==="1"&&!authUser.is_anonymous)modalOpen("set-password")}
+   catch(err){console.error(err)}
+ }
+}
+async function refreshPublicChat(){
+ if(!db||!authUser)return;
+ const {data,error}=await db.from("chat_messages").select("id,body,sender_id,sender_display_name,created_at").eq("room_id",PUBLIC_LOBBY_ID).is("deleted_at",null).order("created_at",{ascending:true}).limit(80);
+ if(error)throw error;
+ chatDemoMessages=data.map(x=>({id:x.id,name:x.sender_id===authUser.id?"Sen":(x.sender_display_name||"Misafir"),text:x.body,self:x.sender_id===authUser.id}));
+}
+function subscribePublicChat(){
+ if(!db||!authUser||chatChannel)return;
+ chatChannel=db.channel("zamantarlik-public-lobby").on("postgres_changes",{event:"INSERT",schema:"public",table:"chat_messages",filter:"room_id=eq."+PUBLIC_LOBBY_ID},payload=>{
+   const x=payload.new;if(x.deleted_at)return;
+   if(!chatDemoMessages.some(m=>m.id===x.id))chatDemoMessages.push({id:x.id,name:x.sender_id===authUser?.id?"Sen":(x.sender_display_name||"Misafir"),text:x.body,self:x.sender_id===authUser?.id});
+   if(view==="chat")render("chat");
+ }).subscribe();
+}
+async function sendChatMessage(body){
+ if(!db||!authUser)throw new Error("Canlı sohbet için misafir oturumu kurulamadı.");
+ const {error}=await db.from("chat_messages").insert({room_id:PUBLIC_LOBBY_ID,sender_id:authUser.id,body});
+ if(error)throw error;
+}
+
 function save(){try{localStorage.setItem(K,JSON.stringify(S));return true}catch(e){toast("Tarayıcı depolaması dolu; kayıt saklanamadı.");return false}}
 function toast(s){let t=$("#toast");t.textContent=s;t.classList.add("show");clearTimeout(timer);timer=setTimeout(()=>t.classList.remove("show"),3000)}
-function enter(){ $("#siteShell").hidden=true;$("#appPreview").hidden=false;$("#previewDate").textContent=new Intl.DateTimeFormat("tr-TR",{day:"numeric",month:"long"}).format(new Date());render("overview");scrollTo(0,0)}
+async function enter(){
+ if(db){try{await ensureGuestSession()}catch(err){console.error(err);toast("Misafir hesabı başlatılamadı. Supabase ayarlarını ve anonim girişi kontrol et.");return}}
+ $("#siteShell").hidden=true;$("#appPreview").hidden=false;$("#previewDate").textContent=new Intl.DateTimeFormat("tr-TR",{day:"numeric",month:"long"}).format(new Date());render("overview");scrollTo(0,0);
+}
 function home(){$("#appPreview").hidden=true;$("#siteShell").hidden=false;scrollTo(0,0)}
 function nav(){ $$(".preview-nav-item").forEach(b=>b.classList.toggle("active",b.dataset.view===view));$("#navMemoryCount").textContent=S.memories.length+"/3";$("#navDateCount").textContent=S.dates.length+"/2";$("#navDreamCount").textContent=S.dreams.length+"/1"}
 function record(x,tag){return `<article class="preview-record"><i class="record-dot"></i><div class="record-content"><strong>${esc(x.title)}</strong>${x.text?`<p>${esc(x.text)}</p>`:""}<div class="record-meta"><span>${esc(date(x.date||x.openDate)||"Az önce")}</span><span>${esc(V[x.visibility]||V.private)}</span></div></div><span class="record-badge">${tag}</span></article>`}
@@ -31,8 +139,8 @@ return '<section class="preview-panel"><div class="preview-toolbar"><h2>Herkese 
 }
 function guestChat(){
 const samples=[{name:"Ece",text:"Herkese merhaba! Bugün burada olmak çok güzel. ☀"},{name:"Can",text:"Bir anı defterine ilk ne yazardınız?"},{name:"Duru",text:"Ben sanırım çocukluğumun yaz tatillerini yazardım. 🌿"}];
-const messages=samples.concat(chatDemoMessages);
-return '<section class="preview-panel"><div class="preview-toolbar"><h2>Açık Salon</h2><span class="record-badge">MİSAFİR ERİŞİMİ</span></div><p class="panel-subtitle">Ziyaretçilerin katılabildiği genel sohbet alanı tasarımı.</p><div class="chat-messages">'+messages.map((m,i)=>'<div class="chat-message '+(m.self?'chat-self':'')+'"><div class="chat-avatar">'+esc(m.name.slice(0,1))+'</div><div class="chat-bubble"><strong>'+esc(m.name)+'</strong><p>'+esc(m.text)+'</p></div></div>').join('')+'</div><form class="chat-compose" id="chatPreviewForm"><input name="message" maxlength="240" placeholder="Sohbete bir selam bırak…" required><button class="button button-primary button-small">Gönder</button></form><div class="community-access-note">Bu ekran şu anda etkileşimli tasarım önizlemesidir. Yazdığın mesaj yalnızca bu tarayıcıda görünür; henüz diğer ziyaretçilere iletilmez. Gerçek zamanlı sohbet servisi sonraki geliştirme aşamasında bağlanacak.</div></section>'+
+const messages=(db&&authUser?chatDemoMessages:samples.concat(chatDemoMessages));
+return '<section class="preview-panel"><div class="preview-toolbar"><h2>Açık Salon</h2><span class="record-badge">MİSAFİR ERİŞİMİ</span></div><p class="panel-subtitle">Ziyaretçilerin misafir hesabıyla katılabildiği genel sohbet alanı.</p><div class="chat-messages">'+messages.map((m,i)=>'<div class="chat-message '+(m.self?'chat-self':'')+'"><div class="chat-avatar">'+esc(m.name.slice(0,1))+'</div><div class="chat-bubble"><strong>'+esc(m.name)+'</strong><p>'+esc(m.text)+'</p></div></div>').join('')+'</div><form class="chat-compose" id="chatPreviewForm"><input name="message" maxlength="240" placeholder="Sohbete bir selam bırak…" required><button class="button button-primary button-small">Gönder</button></form><div class="community-access-note">${db?"Canlı salon: mesajlar açık odaya iletilir. Kişisel mesajlar bu alanda gösterilmez.":"Bu ekran yerel önizlemedir. Supabase bağlantısı tamamlandığında mesajlar ziyaretçilere canlı iletilir."}</div></section>'+
 '<section class="preview-panel"><h3>Özel mesajlar</h3><p class="panel-subtitle">Üyeler birbirlerine özel mesaj gönderebilir. Özel mesajlar ve grup sohbeti, hesap doğrulaması ve kötüye kullanım önlemleriyle birlikte açılacak.</p><button class="button button-primary button-small" data-open="register">Ücretsiz hesap oluştur ↗</button></section>';
 }
 function render(v){view=v;nav();let names={overview:["Hoş geldin, misafir.","Bugün saklamak istediğin küçük bir an var mı?"],memories:["Anı defterim","Küçük anlar, büyük hatıralar."],dates:["Özel günlerim","Senin için anlamı olan tarihler."],dreams:["Hayallerim","Yarın için kendine bir yer aç."],letters:["Geleceğe mektup","Bugünkü senden yarına bir selam."],community:["Topluluk","Birlikte paylaşmak isteyenler için."],chat:["Sohbet","Yeni dostluklar için güvenli bir alan."]};$("#previewTitle").textContent=names[v][0];$("#previewSubtitle").textContent=names[v][1];let h="";
@@ -42,7 +150,7 @@ if(v==="dates")h=bar("Özel günlerim",S.dates.length+"/2 tarih")+'<div class="p
 if(v==="dreams")h=bar("Hayallerim",S.dreams.length+"/1 hedef")+'<div class="preview-toolbar"><span></span><button class="preview-add" data-action="dream">+ Hayal yaz</button></div>'+list(S.dreams,"HEDEF","Bir hayale yer aç","Bir gün yapmak, görmek veya başarmak istediğin şeyi yaz.");
 if(v==="letters")h=bar("Geleceğe mektup","1 taslak hakkı")+letter();
 if(v==="community")h=publicCommunity();
-if(v==="chat")h=guestChat();
+if(v==="chat"){h=guestChat();if(db&&authUser){refreshPublicChat().then(()=>{subscribePublicChat();if(view==="chat")render("chat")}).catch(err=>{console.error(err);toast("Açık salon mesajları yüklenemedi.")})}}
 $("#previewContent").innerHTML=h}
 function openEntry(k){let key=cfg[k][6];if(S[key].length>=({memories:3,dates:2,dreams:1}[key])){toast("Misafir kullanım sınırına ulaştın. Kalıcı hesabınla daha fazlasını biriktirebilirsin.");modalOpen("register");return}let f=form(k);if(view==="overview")$("#previewContent").insertAdjacentHTML("afterbegin",f);else $("#previewContent").innerHTML=f+$("#previewContent").innerHTML;$("#entryForm input")?.focus()}
 function modalOpen(m){
@@ -64,8 +172,8 @@ $("#startGuest").addEventListener("click",enter);$("#startGuest2").addEventListe
 $("#backHome").addEventListener("click",e=>{e.preventDefault();home()});$("#previewHome").addEventListener("click",home);
 $("#previewNav").addEventListener("click",e=>{let b=e.target.closest("[data-view]");if(b)render(b.dataset.view)});
 document.addEventListener("click",e=>{let o=e.target.closest("[data-open]");if(o){e.preventDefault();modalOpen(o.dataset.open);return}let a=e.target.closest("[data-action]");if(a){if(a.dataset.action==="letter")render("letters");else openEntry(a.dataset.action)}if(e.target.closest("[data-cancel]"))render(view);if(e.target.closest("[data-delete-letter]")&&confirm("Mektup taslağını silmek istiyor musun?")){S.letter=null;if(save()){render("letters");toast("Mektup taslağı silindi.")}}});
-$("#previewContent").addEventListener("submit",e=>{e.preventDefault();let f=e.target,d=new FormData(f);if(f.id==="entryForm"){let k=f.dataset.kind,key=cfg[k][6];if(S[key].length>=({memories:3,dates:2,dreams:1}[key]))return toast("Misafir hakkın doldu.");let title=String(d.get("title")||"").trim();if(!title)return;S[key].push({title,text:String(d.get("text")||"").trim(),date:String(d.get("date")||""),visibility:String(d.get("visibility")||"private")});if(save()){render(k==="memory"?"memories":k==="date"?"dates":"dreams");toast("Güzel bir iz bıraktın. Bu tarayıcıda saklandı.")}}
-if(f.id==="chatPreviewForm"){let message=String(d.get("message")||"").trim();if(message){chatDemoMessages.push({name:"Misafir",text:message,self:true});render("chat");toast("Mesajın yalnızca bu önizlemede gösterildi; canlı sohbet henüz bağlı değil.")}}if(f.id==="letterForm"){let openDate=String(d.get("openDate")||"");if(!openDate||openDate<today())return toast("Bugünden sonraki bir tarih seç.");S.letter={title:String(d.get("title")||"").trim(),text:String(d.get("text")||"").trim(),openDate};if(save()){render("letters");toast("Mektup taslağın saklandı. Otomatik açılma etkin değil.")}}});
+$("#previewContent").addEventListener("submit",async e=>{e.preventDefault();let f=e.target,d=new FormData(f);if(f.id==="entryForm"){let k=f.dataset.kind,key=cfg[k][6];if(S[key].length>=({memories:3,dates:2,dreams:1}[key]))return toast("Misafir hakkın doldu.");let title=String(d.get("title")||"").trim();if(!title)return;S[key].push({title,text:String(d.get("text")||"").trim(),date:String(d.get("date")||""),visibility:String(d.get("visibility")||"private")});if(save()){try{await saveCloudItem(k,S[key][S[key].length-1]);render(k==="memory"?"memories":k==="date"?"dates":"dreams");toast(db&&authUser?"Anın güvenli hesabına kaydedildi.":"Güzel bir iz bıraktın. Bu tarayıcıda saklandı.")}catch(err){console.error(err);render(k==="memory"?"memories":k==="date"?"dates":"dreams");toast("Tarayıcıya kaydedildi ancak bulut eşitlemesi başarısız: "+err.message)}}}
+if(f.id==="chatPreviewForm"){let message=String(d.get("message")||"").trim();if(message){if(db&&authUser){try{await sendChatMessage(message);$("#previewContent").querySelector("#chatPreviewForm input").value="";toast("Mesajın açık salona gönderildi.")}catch(err){console.error(err);toast("Mesaj gönderilemedi: "+(err.message||"bağlantı hatası"))}}else{chatDemoMessages.push({name:"Misafir",text:message,self:true});render("chat");toast("Mesajın yalnızca bu önizlemede gösterildi; canlı sohbet henüz bağlı değil.")}}}if(f.id==="letterForm"){let openDate=String(d.get("openDate")||"");if(!openDate||openDate<today())return toast("Bugünden sonraki bir tarih seç.");S.letter={id:newId(),title:String(d.get("title")||"").trim(),text:String(d.get("text")||"").trim(),openDate};if(save()){try{await saveCloudItem("letter",S.letter);render("letters");toast(db&&authUser?"Mektubun özel hesabına kaydedildi. Tarih kilidi henüz etkin değil.":"Mektup taslağın saklandı. Otomatik açılma etkin değil.")}catch(err){console.error(err);render("letters");toast("Taslak tarayıcıda saklandı fakat buluta eşitlenemedi: "+err.message)}}}});
 $("#modalClose").addEventListener("click",modalClose);$("#modalBackdrop").addEventListener("click",e=>{if(e.target.id==="modalBackdrop")modalClose()});$("#modalSwitch").addEventListener("click",()=>modalOpen(mode==="register"?"login":"register"));
 $("#authForm").addEventListener("submit",e=>{e.preventDefault();toast("Üyelik servisi henüz bağlanmadı. Bilgilerin gönderilmedi.")});
 $("#mobileMenuButton").addEventListener("click",()=>{$(".main-nav").classList.toggle("open")});$$(".main-nav a").forEach(a=>a.addEventListener("click",()=>$(".main-nav").classList.remove("open")));
