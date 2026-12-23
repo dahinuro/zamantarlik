@@ -285,6 +285,7 @@ as $$
 declare
   recent_count integer;
   profile_name text;
+  message_limit integer;
 begin
   select p.display_name into profile_name
   from public.profiles p where p.id = new.sender_id;
