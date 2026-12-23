@@ -296,7 +296,10 @@ begin
   where m.sender_id = new.sender_id
     and m.created_at > now() - interval '10 seconds';
 
-  if recent_count >= 4 then
+  if recent_count >= case
+    when coalesce((select auth.jwt() ->> 'is_anonymous'), 'false') = 'true' then 3
+    else 4
+  end then
     raise exception 'Çok hızlı mesaj gönderiyorsun. Biraz bekleyip yeniden dene.';
   end if;
 
@@ -315,8 +318,11 @@ language plpgsql
 set search_path = ''
 as $$
 begin
-  if new.sender_id <> old.sender_id or new.room_id <> old.room_id then
-    raise exception 'Chat sender and room cannot be changed.';
+  if new.sender_id <> old.sender_id
+     or new.room_id <> old.room_id
+     or new.sender_display_name <> old.sender_display_name
+     or new.created_at <> old.created_at then
+    raise exception 'Chat identity, room and timestamp cannot be changed.';
   end if;
   return new;
 end;
@@ -336,13 +342,22 @@ as $$
 declare
   recent_count integer;
 begin
-  select count(*) into recent_count
-  from public.community_posts p
-  where p.author_id = new.author_id
-    and p.created_at > now() - interval '1 minute';
-
-  if recent_count >= 2 then
-    raise exception 'Biraz beklemeden yeni bir paylaşım yapamazsın.';
+  if coalesce((select auth.jwt() ->> 'is_anonymous'), 'false') = 'true' then
+    select count(*) into recent_count
+    from public.community_posts p
+    where p.author_id = new.author_id
+      and p.created_at > now() - interval '1 day';
+    if recent_count >= 2 then
+      raise exception 'Misafirler günde en fazla iki herkese açık gönderi yayımlayabilir.';
+    end if;
+  else
+    select count(*) into recent_count
+    from public.community_posts p
+    where p.author_id = new.author_id
+      and p.created_at > now() - interval '1 minute';
+    if recent_count >= 2 then
+      raise exception 'Biraz beklemeden yeni bir paylaşım yapamazsın.';
+    end if;
   end if;
 
   return new;
@@ -353,6 +368,65 @@ drop trigger if exists limit_zamantarlik_community_posts on public.community_pos
 create trigger limit_zamantarlik_community_posts
 before insert on public.community_posts
 for each row execute procedure public.limit_community_post_rate();
+
+
+create or replace function public.enforce_guest_content_quota()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  guest boolean;
+  existing_count integer;
+  maximum_count integer;
+begin
+  guest := coalesce((select auth.jwt() ->> 'is_anonymous'), 'false') = 'true';
+  if not guest then
+    return new;
+  end if;
+
+  if tg_table_name = 'memories' then
+    maximum_count := 3;
+    select count(*) into existing_count from public.memories where owner_id = new.owner_id;
+  elsif tg_table_name = 'special_dates' then
+    maximum_count := 2;
+    select count(*) into existing_count from public.special_dates where owner_id = new.owner_id;
+  elsif tg_table_name = 'dreams' then
+    maximum_count := 1;
+    select count(*) into existing_count from public.dreams where owner_id = new.owner_id;
+  elsif tg_table_name = 'future_letter_index' then
+    maximum_count := 1;
+    select count(*) into existing_count from public.future_letter_index where owner_id = new.owner_id;
+  elsif tg_table_name = 'future_letters' then
+    maximum_count := 1;
+    select count(*) into existing_count from public.future_letters where owner_id = new.owner_id;
+  else
+    raise exception 'Guest quota is not configured for this content type.';
+  end if;
+
+  if existing_count >= maximum_count then
+    raise exception 'Misafir kullanım sınırına ulaştın. Kalıcı hesap oluşturarak devam edebilirsin.';
+  end if;
+  return new;
+end;
+$;
+
+drop trigger if exists guest_quota_memories on public.memories;
+create trigger guest_quota_memories before insert on public.memories
+for each row execute procedure public.enforce_guest_content_quota();
+drop trigger if exists guest_quota_special_dates on public.special_dates;
+create trigger guest_quota_special_dates before insert on public.special_dates
+for each row execute procedure public.enforce_guest_content_quota();
+drop trigger if exists guest_quota_dreams on public.dreams;
+create trigger guest_quota_dreams before insert on public.dreams
+for each row execute procedure public.enforce_guest_content_quota();
+drop trigger if exists guest_quota_future_letter_index on public.future_letter_index;
+create trigger guest_quota_future_letter_index before insert on public.future_letter_index
+for each row execute procedure public.enforce_guest_content_quota();
+drop trigger if exists guest_quota_future_letters on public.future_letters;
+create trigger guest_quota_future_letters before insert on public.future_letters
+for each row execute procedure public.enforce_guest_content_quota();
 
 -- ---------------------------------------------------------------------------
 -- Admin and member directory functions
