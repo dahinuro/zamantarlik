@@ -1,127 +1,229 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="tr">
 <head>
-  <meta charset="UTF-8" />
-  <title>Zamantarlık</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600&display=swap" rel="stylesheet">
-
-  <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-
-    body {
-      min-height: 100vh;
-      font-family: 'Playfair Display', serif;
-      background: radial-gradient(circle at top, #1e2430, #0e1116);
-      color: #f5f1e8;
-      display: flex;
-      justify-content: center;
-      padding: 60px 20px;
-    }
-
-    .page {
-      max-width: 820px;
-      width: 100%;
-      text-align: center;
-    }
-
-    h1 {
-      font-size: 3rem;
-      margin-bottom: 10px;
-    }
-
-    .subtitle {
-      opacity: 0.75;
-      margin-bottom: 50px;
-    }
-
-    .date {
-      font-size: 1.6rem;
-      margin-bottom: 30px;
-    }
-
-    .timeline {
-      display: flex;
-      flex-direction: column;
-      gap: 20px;
-    }
-
-    .event {
-      background: rgba(255,255,255,0.05);
-      border-left: 3px solid #cfa75d;
-      padding: 18px 22px;
-      text-align: left;
-      cursor: pointer;
-      transition: all .3s ease;
-    }
-
-    .event:hover {
-      background: rgba(255,255,255,0.08);
-    }
-
-    .event-detail {
-      margin-top: 12px;
-      font-size: 0.95rem;
-      display: none;
-      opacity: 0.85;
-    }
-
-    .event.open .event-detail {
-      display: block;
-    }
-
-    footer {
-      margin-top: 60px;
-      opacity: 0.5;
-      font-size: 0.85rem;
-    }
-  </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#171b1c">
+  <meta name="description" content="Zamantarlık — Anılarını sakla, özel zamanlarını biriktir, gelecekteki kendine bir iz bırak.">
+  <title>Zamantarlık — Zaman geçer, anılar kalır.</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
 </head>
-
 <body>
-  <div class="page">
-    <h1>Zamantarlık</h1>
-    <div class="subtitle">Açılmayı bekleyen anların anahtarlığı</div>
+  <div class="site-shell" id="siteShell">
+    <header class="site-header">
+      <a class="brand" href="#" aria-label="Zamantarlık ana sayfa">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 48 48" fill="none"><path d="M15.5 8.5a11 11 0 1 1 16.9 9.3L27 23.2v8.3l-4.8 4.8v-13l6.2-6.2a6 6 0 1 0-8.5-8.5 6 6 0 0 0 0 8.5l-3.5 3.5a11 11 0 0 1-.9-12.1Z" fill="currentColor"/><circle cx="24.6" cy="40" r="3" fill="currentColor"/></svg>
+        </span>
+        <span class="brand-word">zaman<span>tarlık</span></span>
+      </a>
+      <nav class="main-nav" aria-label="Ana menü">
+        <a href="#kesfet">Keşfet</a>
+        <a href="#nasil-calisir">Nasıl çalışır?</a>
+        <a href="#topluluk">Topluluk</a>
+      </nav>
+      <div class="header-actions">
+        <button class="button button-quiet" data-open="login">Giriş yap</button>
+        <button class="button button-primary button-small" data-open="register">Ücretsiz katıl <span aria-hidden="true">↗</span></button>
+      </div>
+      <button class="mobile-menu-button" id="mobileMenuButton" aria-label="Menüyü aç" aria-expanded="false">☰</button>
+    </header>
 
-    <div class="date" id="today"></div>
-    <div class="timeline" id="timeline"></div>
+    <main>
+      <section class="hero section-wrap">
+        <div class="hero-copy">
+          <div class="eyebrow"><span class="eyebrow-dot"></span> Kendine ait bir zaman köşesi</div>
+          <h1>Zaman geçer.<br><em>İzlerin kalır.</em></h1>
+          <p class="hero-lead">Güzel anlarını sakla, özel günlerini biriktir, gelecekteki kendine bir mektup bırak. Hayatının küçük ve büyük hikâyeleri burada sana ait.</p>
+          <div class="hero-actions">
+            <button class="button button-primary button-large" id="startGuest">Misafir olarak keşfet <span aria-hidden="true">→</span></button>
+            <button class="button button-outline button-large" data-open="register">Kendi alanını oluştur</button>
+          </div>
+          <div class="hero-note"><span class="tiny-lock">♧</span> Üye olmadan dene. Paylaşmak tamamen senin kararın.</div>
+          <div class="hero-proof">
+            <div class="avatar-stack" aria-hidden="true"><span>✿</span><span>☼</span><span>⌂</span></div>
+            <span>Her anın bir hikâyesi var.</span>
+          </div>
+        </div>
+        <div class="hero-art" aria-label="Zamantarlık anı defteri ve mektup illüstrasyonu">
+          <div class="art-orbit orbit-one"></div><div class="art-orbit orbit-two"></div>
+          <div class="art-spark spark-one">✳</div><div class="art-spark spark-two">✧</div><div class="art-spark spark-three">·</div>
+          <div class="art-date-card">
+            <span class="art-card-kicker">BİR GÜN, BİR ANI</span>
+            <strong>Güzel şeyler<br>hatırlanmaya değer.</strong>
+            <span class="art-card-date">Küçük notlar · Büyük hisler</span>
+            <div class="art-card-stamp">Z</div>
+          </div>
+          <div class="art-photo-card">
+            <div class="photo-window"><span class="sun"></span><span class="hill hill-back"></span><span class="hill hill-front"></span><span class="photo-flower">✿</span></div>
+            <div class="photo-caption"><span>Bir yaz akşamı</span><small>Hatırlamak için saklandı</small></div>
+          </div>
+          <div class="art-envelope"><div class="envelope-flap"></div><div class="envelope-seal">Z</div><span>Gelecekteki<br>kendime…</span></div>
+          <div class="art-key"><svg viewBox="0 0 100 100" fill="none" aria-hidden="true"><circle cx="34" cy="34" r="19" stroke="currentColor" stroke-width="7"/><path d="M48 48 84 84M68 68l9-9M77 77l8-8" stroke="currentColor" stroke-width="7" stroke-linecap="round"/></svg></div>
+          <div class="art-caption">Biriktirdiğin her an, sana açılan bir kapı.</div>
+        </div>
+      </section>
 
-    <footer>NRAtölye • Zamantarlık</footer>
+      <section class="trust-strip">
+        <div class="trust-inner">
+          <span><b>01</b> Anıların sana ait</span><i></i>
+          <span><b>02</b> Paylaşmak senin kararın</span><i></i>
+          <span><b>03</b> Geleceğe bir iz bırak</span>
+        </div>
+      </section>
+
+      <section class="intro-section section-wrap" id="kesfet">
+        <div class="section-heading">
+          <div class="eyebrow">Zamantarlık'ta neler var?</div>
+          <h2>Hayatının farklı zamanları,<br><em>tek bir yerde.</em></h2>
+          <p>Bir fotoğrafın arkasındaki hikâyeden yıllar sonra açılacak bir mektuba kadar… Sana ait olanı, kendi istediğin gibi biriktir.</p>
+        </div>
+        <div class="feature-grid">
+          <article class="feature-card feature-card-large">
+            <div class="feature-icon icon-paper">✎</div>
+            <div class="feature-card-content"><span class="feature-number">01 / ANILAR</span><h3>Anı defterim</h3><p>Bir günü, bir yolculuğu, bir kahkahayı… Fotoğrafın ve birkaç satırınla sakla. İstersen sadece kendine ait kalsın.</p><button class="text-link" data-open="register">Anılarını biriktir <span>↗</span></button></div>
+            <div class="feature-illustration illustration-polaroid"><div class="mini-landscape"><span></span></div><div class="mini-lines"></div></div>
+          </article>
+          <article class="feature-card">
+            <div class="feature-icon icon-letter">✉</div><span class="feature-number">02 / GELECEK</span><h3>Geleceğe mektup</h3><p>Bugünkü düşüncelerini gelecekteki kendine bırak. Açılacağı günü sen seç.</p><button class="text-link" data-open="register">Bir mektup bırak <span>↗</span></button>
+            <div class="feature-mini-envelope">✉</div>
+          </article>
+          <article class="feature-card">
+            <div class="feature-icon icon-calendar">▦</div><span class="feature-number">03 / ZAMANLAR</span><h3>Özel günlerim</h3><p>Unutmak istemediğin tarihleri kaydet. Yaklaşan günleri ve geri sayımları takip et.</p><button class="text-link" data-open="register">Tarihlerini ekle <span>↗</span></button>
+            <div class="feature-calendar"><b>EKİM</b><strong>29</strong><span>Bugün güzel bir gün.</span></div>
+          </article>
+          <article class="feature-card">
+            <div class="feature-icon icon-timeline">⌁</div><span class="feature-number">04 / YOLCULUK</span><h3>Hayatımın zaman çizgisi</h3><p>Biriktirdiğin anlar yan yana gelsin. Kendi hikâyene yıllar içinden yeniden bak.</p><button class="text-link" data-open="register">Yolculuğuna bak <span>↗</span></button>
+            <div class="timeline-art"><i></i><i></i><i></i><i></i></div>
+          </article>
+          <article class="feature-card">
+            <div class="feature-icon icon-dream">✧</div><span class="feature-number">05 / YARIN</span><h3>Hayallerim</h3><p>İçinde kalanları, yapmak istediklerini ve bir gün gerçekleşmesini dilediklerini yaz.</p><button class="text-link" data-open="register">Hayalini yaz <span>↗</span></button>
+            <div class="dream-art">✧ <span>bir gün</span> ✧</div>
+          </article>
+        </div>
+      </section>
+
+      <section class="privacy-section">
+        <div class="privacy-inner section-wrap">
+          <div class="privacy-seal"><span>✳</span><small>SENİN<br>ALANIN</small></div>
+          <div class="privacy-copy">
+            <div class="eyebrow">En önemli kuralımız</div>
+            <h2>Anı senin.<br><em>Karar da senin.</em></h2>
+            <p>Her anı kendi başına bir dünyadır. İstersen kendine sakla, istersen seçtiğin kişilerle paylaş, istersen herkese aç. Üye olmak hiçbir içeriğini otomatik olarak görünür yapmaz.</p>
+            <div class="privacy-options">
+              <span><i class="privacy-dot private"></i> Yalnızca ben</span>
+              <span><i class="privacy-dot selected"></i> Seçtiklerim</span>
+              <span><i class="privacy-dot members"></i> Üyeler</span>
+              <span><i class="privacy-dot public"></i> Herkes</span>
+            </div>
+          </div>
+          <div class="privacy-note">
+            <span class="note-lock">⌑</span>
+            <strong>Önce gizli.</strong>
+            <p>Yeni oluşturduğun anılar varsayılan olarak yalnızca sana ait.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="how-section section-wrap" id="nasil-calisir">
+        <div class="section-heading centered">
+          <div class="eyebrow">Başlamak çok kolay</div>
+          <h2>Kendi zaman köşeni<br><em>üç adımda kur.</em></h2>
+        </div>
+        <div class="steps">
+          <article class="step"><div class="step-no">01</div><div class="step-icon">⌂</div><h3>İçeri buyur et</h3><p>Misafir olarak keşfet veya ücretsiz hesabını oluştur. Başlamak için mükemmel bir zamana ihtiyacın yok.</p></article>
+          <article class="step"><div class="step-no">02</div><div class="step-icon">✎</div><h3>Anlarını biriktir</h3><p>Fotoğrafını, hikâyeni, özel tarihini ya da geleceğe bırakacağın mektubu ekle.</p></article>
+          <article class="step"><div class="step-no">03</div><div class="step-icon">♧</div><h3>Nasıl kalacağına karar ver</h3><p>Her içeriğin görünürlüğünü sen belirle. Dilediğinde değiştir, kendi alanının sahibi ol.</p></article>
+        </div>
+        <div class="center-cta"><button class="button button-primary button-large" id="startGuest2">Misafir olarak denemeye başla <span>→</span></button></div>
+      </section>
+
+      <section class="community-section" id="topluluk">
+        <div class="community-inner section-wrap">
+          <div class="community-heading">
+            <div><div class="eyebrow">İsteğe bağlı paylaşım</div><h2>Bazı anılar<br><em>paylaşılınca çoğalır.</em></h2></div>
+            <p>Zamantarlık'ta herkese açık paylaşım alanları da olacak. Burada gördüklerin, topluluğu tanıtmak için hazırlanmış örnek hikâyelerdir.</p>
+          </div>
+          <div class="public-memory-grid">
+            <article class="public-memory"><div class="public-memory-art art-coffee">☕<span>PAZAR NOTLARI</span></div><div class="public-memory-body"><div class="public-label"><i></i> ÖRNEK PAYLAŞIM</div><h3>Uzun kahvaltıların güzelliği</h3><p>“Hiç acele etmediğimiz pazar sabahlarını özlüyorum.”</p><div class="memory-meta"><span>Bir anı örneği</span><span>♡ 12</span></div></div></article>
+            <article class="public-memory"><div class="public-memory-art art-sea">〰<span>YOL HİKÂYESİ</span></div><div class="public-memory-body"><div class="public-label"><i></i> ÖRNEK PAYLAŞIM</div><h3>Yolun kendisi de güzeldi</h3><p>“Varacağımız yeri değil, yolda gördüklerimizi hatırlıyorum.”</p><div class="memory-meta"><span>Bir anı örneği</span><span>♡ 08</span></div></div></article>
+            <article class="public-memory"><div class="public-memory-art art-stars">✦<span>KÜÇÜK MUTLULUKLAR</span></div><div class="public-memory-body"><div class="public-label"><i></i> ÖRNEK PAYLAŞIM</div><h3>O akşamki gökyüzü</h3><p>“Bazen durup yukarı bakmak yetiyor.”</p><div class="memory-meta"><span>Bir anı örneği</span><span>♡ 21</span></div></div></article>
+          </div>
+          <div class="community-footnote"><span>♧</span> Gerçek paylaşımlar, sahipleri herkese açık yapmayı seçtiğinde burada yer alacak.</div>
+        </div>
+      </section>
+
+      <section class="closing-cta section-wrap">
+        <div class="closing-card">
+          <div class="closing-orbit"></div>
+          <span class="closing-kicker">ZAMANTARLIK'A HOŞ GELDİN</span>
+          <h2>Bir anıyla başla.<br><em>Gerisi zamanla birikir.</em></h2>
+          <p>İstersen önce misafir ol. Zamantarlık'ı kendi gözlerinle keşfet.</p>
+          <div class="closing-actions"><button class="button button-light button-large" id="startGuest3">Misafir olarak keşfet <span>→</span></button><button class="button button-outline-light button-large" data-open="register">Ücretsiz hesap oluştur</button></div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer section-wrap">
+      <a class="brand footer-brand" href="#"><span class="brand-mark"><svg viewBox="0 0 48 48" fill="none"><path d="M15.5 8.5a11 11 0 1 1 16.9 9.3L27 23.2v8.3l-4.8 4.8v-13l6.2-6.2a6 6 0 1 0-8.5-8.5 6 6 0 0 0 0 8.5l-3.5 3.5a11 11 0 0 1-.9-12.1Z" fill="currentColor"/><circle cx="24.6" cy="40" r="3" fill="currentColor"/></svg></span><span class="brand-word">zaman<span>tarlık</span></span></a>
+      <p>Zaman geçer, anılar kalır.</p>
+      <div class="footer-links"><a href="#nasil-calisir">Nasıl çalışır?</a><a href="#topluluk">Topluluk</a><button data-open="privacy">Gizlilik yaklaşımımız</button><a href="mailto:merhaba@zamantarlik.com">İletişim</a></div>
+      <small>© <span id="yearNow"></span> Zamantarlık · NRAtölye</small>
+    </footer>
   </div>
 
-  <script>
-    const today = new Date();
-    const key =
-      String(today.getMonth() + 1).padStart(2, '0') +
-      '-' +
-      String(today.getDate()).padStart(2, '0');
+  <section class="app-preview" id="appPreview" hidden>
+    <header class="preview-topbar">
+      <a class="brand" href="#" id="backHome"><span class="brand-mark"><svg viewBox="0 0 48 48" fill="none"><path d="M15.5 8.5a11 11 0 1 1 16.9 9.3L27 23.2v8.3l-4.8 4.8v-13l6.2-6.2a6 6 0 1 0-8.5-8.5 6 6 0 0 0 0 8.5l-3.5 3.5a11 11 0 0 1-.9-12.1Z" fill="currentColor"/><circle cx="24.6" cy="40" r="3" fill="currentColor"/></svg></span><span class="brand-word">zaman<span>tarlık</span></span></a>
+      <div class="preview-label"><span class="live-dot"></span> MİSAFİR ÖNİZLEMESİ</div>
+      <div class="preview-actions"><button class="button button-quiet" id="previewHome">Siteye dön</button><button class="button button-primary button-small" data-open="register">Üyeliğe geç ↗</button></div>
+    </header>
+    <div class="preview-layout">
+      <aside class="preview-sidebar">
+        <div class="guest-profile"><div class="guest-avatar">M</div><div><strong>Misafir</strong><small>Geçici alanın</small></div></div>
+        <div class="sidebar-caption">ZAMAN KÖŞEM</div>
+        <nav class="preview-nav" id="previewNav">
+          <button class="preview-nav-item active" data-view="overview"><span>⌂</span> Genel bakış</button>
+          <button class="preview-nav-item" data-view="memories"><span>✎</span> Anı defterim <b id="navMemoryCount">0/3</b></button>
+          <button class="preview-nav-item" data-view="dates"><span>▦</span> Özel günler <b id="navDateCount">0/2</b></button>
+          <button class="preview-nav-item" data-view="dreams"><span>✧</span> Hayallerim <b id="navDreamCount">0/1</b></button>
+          <button class="preview-nav-item" data-view="letters"><span>✉</span> Geleceğe mektup</button>
+          <div class="sidebar-caption sidebar-caption-spaced">BİRLİKTE</div>
+          <button class="preview-nav-item locked-nav" data-view="community"><span>♡</span> Topluluk <i>Üyelik</i></button>
+          <button class="preview-nav-item locked-nav" data-view="chat"><span>☏</span> Sohbet <i>Üyelik</i></button>
+        </nav>
+        <div class="sidebar-bottom"><div class="privacy-mini"><span>⌑</span><p><strong>Alan sana ait.</strong><br>Misafir kayıtların bu tarayıcıda tutulur.</p></div><button class="sidebar-upgrade" data-open="register">Ücretsiz üyelik oluştur <span>→</span></button></div>
+      </aside>
+      <main class="preview-main">
+        <div class="preview-main-head"><div><div class="eyebrow">KENDİ ZAMAN KÖŞEN</div><h1 id="previewTitle">Hoş geldin, misafir.</h1><p id="previewSubtitle">Bugün saklamak istediğin küçük bir an var mı?</p></div><div class="today-chip"><span>BUGÜN</span><strong id="previewDate"></strong></div></div>
+        <div class="guest-limit-banner"><span class="banner-icon">✦</span><div><strong>Misafir alanın hazır.</strong><p>3 anı, 2 özel gün ve 1 hayal ekleyebilirsin. Deneme içerikleri yalnızca bu tarayıcıda saklanır.</p></div><button data-open="register">Kalıcı hesabını oluştur ↗</button></div>
+        <div id="previewContent"></div>
+        <div class="preview-footer-note">Bu bir ürün önizlemesidir. Gerçek üyelik, çevrimiçi eşitleme ve mesajlaşma henüz etkin değil.</div>
+      </main>
+    </div>
+  </section>
 
-    document.getElementById('today').innerText =
-      today.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
-
-    fetch('events.json')
-      .then(res => res.json())
-      .then(data => {
-        const list = data[key];
-        const timeline = document.getElementById('timeline');
-
-        if (!list) {
-          timeline.innerHTML = '<div class="event">Bugün için kayıtlı bir olay yok.</div>';
-          return;
-        }
-
-        list.forEach(item => {
-          const div = document.createElement('div');
-          div.className = 'event';
-          div.innerHTML = `
-            <div class="event-title">${item.title}</div>
-            <div class="event-detail">${item.detail}</div>
-          `;
-          div.onclick = () => div.classList.toggle('open');
-          timeline.appendChild(div);
-        });
-      });
-  </script>
+  <div class="modal-backdrop" id="modalBackdrop" hidden>
+    <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <button class="modal-close" id="modalClose" aria-label="Pencereyi kapat">×</button>
+      <div class="modal-brand-mark">✳</div>
+      <div class="eyebrow" id="modalEyebrow">ZAMANTARLIK</div>
+      <h2 id="modalTitle">Kendi zaman köşeni oluştur.</h2>
+      <p class="modal-description" id="modalDescription">Anılarını saklamak için sana ait bir alan aç.</p>
+      <form id="authForm">
+        <label id="nameField" hidden>Adın veya kullanıcı adın<input type="text" autocomplete="nickname" placeholder="Nasıl hitap edelim?"></label>
+        <label>E-posta adresin<input type="email" autocomplete="email" placeholder="ornek@eposta.com" required></label>
+        <label>Şifren<input type="password" autocomplete="current-password" placeholder="En az 8 karakter" minlength="8" required></label>
+        <button class="button button-primary button-large modal-submit" id="authSubmit" type="submit">Hesap oluştur</button>
+      </form>
+      <p class="modal-disclaimer" id="modalDisclaimer">Üyelik altyapısı henüz bağlanmadı. Bu ekran tasarım önizlemesidir; bilgiler gönderilmez veya saklanmaz.</p>
+      <button class="modal-switch" id="modalSwitch">Zaten hesabın var mı? Giriş yap</button>
+    </section>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
 </body>
 </html>
