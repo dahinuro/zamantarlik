@@ -6,6 +6,7 @@ try{const x=JSON.parse(localStorage.getItem(K)||"null");if(x)S={memories:(x.memo
 const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const date=x=>x?new Intl.DateTimeFormat("tr-TR",{day:"numeric",month:"long",year:"numeric"}).format(new Date(x+"T12:00:00")):"";
 const today=()=>new Date().toISOString().slice(0,10);
+const tomorrow=()=>{const d=new Date();d.setDate(d.getDate()+1);return d.toISOString().slice(0,10)};
 const CLOUD_CFG=window.ZAMANTARLIK_CONFIG||{};
 const db=(window.supabase&&window.supabase.createClient&&CLOUD_CFG.url&&CLOUD_CFG.publishableKey)
   ? window.supabase.createClient(CLOUD_CFG.url,CLOUD_CFG.publishableKey,{auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:true}})
@@ -23,7 +24,7 @@ async function pullCloudData(){
   db.from("memories").select("id,title,body,memory_date,visibility,created_at").eq("owner_id",uid).order("memory_date",{ascending:false}),
   db.from("special_dates").select("id,title,note,event_date,visibility,created_at").eq("owner_id",uid).order("event_date",{ascending:true}),
   db.from("dreams").select("id,title,note,target_date,visibility,created_at").eq("owner_id",uid).order("created_at",{ascending:false}),
-  db.from("future_letters").select("id,title,body,open_at,created_at").eq("owner_id",uid).order("created_at",{ascending:false}).limit(1)
+  db.from("future_letter_index").select("id,title,open_at,created_at").eq("owner_id",uid).order("created_at",{ascending:false}).limit(1)
  ]);
  const err=results.find(r=>r.error);
  if(err)throw err.error;
@@ -36,7 +37,12 @@ async function pullCloudData(){
  S.memories=m.data.map(x=>({id:x.id,title:x.title,text:x.body,date:x.memory_date,visibility:x.visibility,createdAt:x.created_at}));
  S.dates=d.data.map(x=>({id:x.id,title:x.title,text:x.note,date:x.event_date,visibility:x.visibility,createdAt:x.created_at}));
  S.dreams=g.data.map(x=>({id:x.id,title:x.title,text:x.note,date:x.target_date,visibility:x.visibility,createdAt:x.created_at}));
- S.letter=l.data.length?{id:l.data[0].id,title:l.data[0].title,text:l.data[0].body,openDate:String(l.data[0].open_at).slice(0,10),createdAt:l.data[0].created_at}:null;
+ if(l.data.length){
+  const meta=l.data[0], due=new Date(meta.open_at)<=new Date();
+  let body="";
+  if(due){const opened=await db.from("future_letters").select("body").eq("id",meta.id).maybeSingle();if(opened.error)throw opened.error;body=opened.data?.body||""}
+  S.letter={id:meta.id,title:meta.title,text:body,openDate:String(meta.open_at).slice(0,10),createdAt:meta.created_at,isLocked:!due};
+ }else S.letter=null;
  save();
 }
 async function pushLocalToCloud(){
@@ -45,7 +51,14 @@ async function pushLocalToCloud(){
  for(const x of S.memories){x.id=x.id||newId();const {error}=await db.from("memories").upsert({id:x.id,owner_id:uid,title:x.title,body:x.text||"",memory_date:x.date||today(),visibility:x.visibility||"private"},{onConflict:"id"});if(error)throw error}
  for(const x of S.dates){x.id=x.id||newId();const {error}=await db.from("special_dates").upsert({id:x.id,owner_id:uid,title:x.title,note:x.text||"",event_date:x.date||today(),visibility:x.visibility||"private"},{onConflict:"id"});if(error)throw error}
  for(const x of S.dreams){x.id=x.id||newId();const {error}=await db.from("dreams").upsert({id:x.id,owner_id:uid,title:x.title,note:x.text||"",target_date:x.date||null,visibility:x.visibility||"private"},{onConflict:"id"});if(error)throw error}
- if(S.letter&&!S.letter.id){S.letter.id=newId();const {error}=await db.from("future_letters").insert({id:S.letter.id,owner_id:uid,title:S.letter.title,body:S.letter.text,open_at:new Date(S.letter.openDate+"T23:59:00").toISOString()});if(error)throw error}
+ if(S.letter&&!S.letter.id){
+  S.letter.id=newId();
+  const openAt=new Date(S.letter.openDate+"T23:59:00").toISOString();
+  const indexResult=await db.from("future_letter_index").insert({id:S.letter.id,owner_id:uid,title:S.letter.title,open_at:openAt});
+  if(indexResult.error)throw indexResult.error;
+  const bodyResult=await db.from("future_letters").insert({id:S.letter.id,owner_id:uid,title:S.letter.title,body:S.letter.text,open_at:openAt});
+  if(bodyResult.error){await db.from("future_letter_index").delete().eq("id",S.letter.id);throw bodyResult.error}
+}
  save();
 }
 async function saveCloudItem(kind,item){
@@ -54,7 +67,14 @@ async function saveCloudItem(kind,item){
  if(kind==="memory"){table="memories";row={id:item.id,owner_id:authUser.id,title:item.title,body:item.text||"",memory_date:item.date||today(),visibility:item.visibility||"private"}}
  if(kind==="date"){table="special_dates";row={id:item.id,owner_id:authUser.id,title:item.title,note:item.text||"",event_date:item.date||today(),visibility:item.visibility||"private"}}
  if(kind==="dream"){table="dreams";row={id:item.id,owner_id:authUser.id,title:item.title,note:item.text||"",target_date:item.date||null,visibility:item.visibility||"private"}}
- if(kind==="letter"){table="future_letters";row={id:item.id,owner_id:authUser.id,title:item.title,body:item.text,open_at:new Date(item.openDate+"T23:59:00").toISOString()}}
+ if(kind==="letter"){
+  const openAt=new Date(item.openDate+"T23:59:00").toISOString();
+  const indexResult=await db.from("future_letter_index").insert({id:item.id,owner_id:authUser.id,title:item.title,open_at:openAt});
+  if(indexResult.error)throw indexResult.error;
+  const bodyResult=await db.from("future_letters").insert({id:item.id,owner_id:authUser.id,title:item.title,body:item.text,open_at:openAt});
+  if(bodyResult.error){await db.from("future_letter_index").delete().eq("id",item.id);throw bodyResult.error}
+  return;
+}
  if(!table)return;
  const {error}=await db.from(table).upsert(row,{onConflict:"id"});
  if(error)throw error;
@@ -137,8 +157,15 @@ function overview(){let all=[...S.memories.map(x=>({...x,kind:"ANI"})),...S.date
 const cfg={memory:["Yeni bir anı","Bu anı nasıl hatırlamak istersin?","ANI BAŞLIĞI","HİKÂYEN","O gün neler oldu? Aklında ne kaldı?","ANI TARİHİ","memories"],date:["Özel bir tarih","Takviminde yerini alsın.","GÜNÜN ADI","KÜÇÜK NOT","Bu tarih neden önemli?","TARİH","dates"],dream:["Bir hayal yaz","Bir gün gerçekleştirmek istediğin şey…","HAYALİN","NEDEN ÖNEMLİ?","Bu hayal gerçekleştiğinde nasıl hissedeceksin?","HEDEF TARİHİ (İSTEĞE BAĞLI)","dreams"]};
 function form(k){let c=cfg[k],key=c[6];return `<form class="entry-form" id="entryForm" data-kind="${k}"><h3>${c[1]}</h3><div class="form-grid"><div class="form-field full"><label>${c[2]}</label><input name="title" maxlength="80" required placeholder="Kısa ve akılda kalıcı bir başlık"></div><div class="form-field"><label>${c[5]}</label><input name="date" type="date" value="${today()}" ${k!=="dream"?"required":""}></div>${vis()}<div class="form-field full"><label>${c[3]}</label><textarea name="text" maxlength="1200" placeholder="${c[4]}"></textarea></div></div><div class="form-actions"><span class="form-hint">Bu deneme kaydı yalnızca bu tarayıcıda saklanır.<br>Varsayılan görünürlük: yalnızca sen.</span><div class="form-buttons"><button type="button" class="small-button" data-cancel>Vazgeç</button><button type="submit" class="small-button dark">Kaydet</button></div></div></form>`}
 function list(a,tag,t,d){return a.length?`<div class="preview-list">${a.map(x=>record(x,tag)).join("")}</div>`:empty("✧",t,d)}
-function letter(){if(S.letter)return `<section class="preview-panel"><div class="public-label">✉ KİŞİSEL TASLAK</div><h3>${esc(S.letter.title)}</h3><p class="panel-subtitle">Açılmasını istediğin tarih: ${date(S.letter.openDate)}</p><p style="white-space:pre-wrap;line-height:1.8">${esc(S.letter.text)}</p><div class="form-actions"><span class="form-hint">Bu önizlemede otomatik açılma etkin değil.</span><button class="small-button" data-delete-letter>Mektubu sil</button></div></section>`;return `<form class="entry-form" id="letterForm"><h3>Gelecekteki kendine ne söylemek istersin?</h3><div class="form-field"><label>MEKTUP BAŞLIĞI</label><input name="title" maxlength="80" required placeholder="Sevgili gelecekteki ben…"></div><div class="form-grid"><div class="form-field"><label>AÇILMA TARİHİ</label><input name="openDate" type="date" min="${today()}" required></div><div class="form-field"><label>GİZLİLİK</label><input value="Yalnızca ben" disabled></div><div class="form-field full"><label>MEKTUBUN</label><textarea name="text" maxlength="3000" required placeholder="Bugün neler hissediyorsun? Gelecekteki kendine ne söylemek istersin?"></textarea></div></div><div class="form-actions"><span class="form-hint">Önizlemede yalnızca taslak saklanır.<br>Gerçek tarih kilidi henüz etkin değil.</span><button class="small-button dark">Taslağı sakla</button></div></form>`}
-let chatDemoMessages = [];
+function letter(){
+ if(S.letter){
+  if(S.letter.isLocked){
+   return '<section class="preview-panel"><div class="public-label">✉ ZAMAN KAPSÜLÜ · KİLİTLİ</div><h3>'+esc(S.letter.title)+'</h3><p class="panel-subtitle">Açılacağı tarih: '+esc(date(S.letter.openDate))+'</p><div class="locked-panel"><span>⌑</span><h3>Bu mektup henüz açılmadı.</h3><p>Belirlediğin gün geldiğinde mektubun içeriği açılabilecek. Başlığı ve açılma tarihi sana görünür; mektubun metni o zamana kadar korunur.</p></div><div class="form-actions"><span class="form-hint">Mektup metni sunucuda açılma tarihine kadar okunamaz.</span><button class="small-button" data-delete-letter>Mektubu sil</button></div></section>';
+  }
+  return '<section class="preview-panel"><div class="public-label">✉ AÇILMIŞ MEKTUP</div><h3>'+esc(S.letter.title)+'</h3><p class="panel-subtitle">Açılma tarihi: '+esc(date(S.letter.openDate))+'</p><p style="white-space:pre-wrap;line-height:1.8">'+esc(S.letter.text)+'</p><div class="form-actions"><span class="form-hint">Bu mektup artık açılabilir.</span><button class="small-button" data-delete-letter>Mektubu sil</button></div></section>';
+ }
+ return '<form class="entry-form" id="letterForm"><h3>Gelecekteki kendine ne söylemek istersin?</h3><div class="form-field"><label>MEKTUP BAŞLIĞI</label><input name="title" maxlength="80" required placeholder="Sevgili gelecekteki ben…"></div><div class="form-grid"><div class="form-field"><label>AÇILMA TARİHİ</label><input name="openDate" type="date" min="'+tomorrow()+'" required></div><div class="form-field"><label>GİZLİLİK</label><input value="Yalnızca ben" disabled></div><div class="form-field full"><label>MEKTUBUN</label><textarea name="text" maxlength="3000" required placeholder="Bugün neler hissediyorsun? Gelecekteki kendine ne söylemek istersin?"></textarea></div></div><div class="form-actions"><span class="form-hint">Mektubun gövdesi açılma tarihine kadar sunucu tarafından gizli tutulur.</span><button class="small-button dark">Zaman kapsülünü oluştur</button></div></form>';
+}
 let communityPosts=[];
 async function refreshCommunityPosts(){
  if(!db)return;
@@ -207,7 +234,7 @@ if(f.id==="communityPostForm"){
   communityPosts.unshift({id:newId(),title,body,created_at:new Date().toISOString(),author_id:null});
   render("community");toast("Bu yerel önizlemedir; gerçek yayın için Supabase bağlantısı gerekir.");
  }
- }if(f.id==="chatPreviewForm"){let message=String(d.get("message")||"").trim();if(message){if(db&&authUser){try{await sendChatMessage(message);$("#previewContent").querySelector("#chatPreviewForm input").value="";toast("Mesajın açık salona gönderildi.")}catch(err){console.error(err);toast("Mesaj gönderilemedi: "+(err.message||"bağlantı hatası"))}}else{chatDemoMessages.push({name:"Misafir",text:message,self:true});render("chat");toast("Mesajın yalnızca bu önizlemede gösterildi; canlı sohbet henüz bağlı değil.")}}}if(f.id==="letterForm"){let openDate=String(d.get("openDate")||"");if(!openDate||openDate<today())return toast("Bugünden sonraki bir tarih seç.");S.letter={id:newId(),title:String(d.get("title")||"").trim(),text:String(d.get("text")||"").trim(),openDate};if(save()){try{await saveCloudItem("letter",S.letter);render("letters");toast(db&&authUser?"Mektubun özel hesabına kaydedildi. Tarih kilidi henüz etkin değil.":"Mektup taslağın saklandı. Otomatik açılma etkin değil.")}catch(err){console.error(err);render("letters");toast("Taslak tarayıcıda saklandı fakat buluta eşitlenemedi: "+err.message)}}}});
+ }if(f.id==="chatPreviewForm"){let message=String(d.get("message")||"").trim();if(message){if(db&&authUser){try{await sendChatMessage(message);$("#previewContent").querySelector("#chatPreviewForm input").value="";toast("Mesajın açık salona gönderildi.")}catch(err){console.error(err);toast("Mesaj gönderilemedi: "+(err.message||"bağlantı hatası"))}}else{chatDemoMessages.push({name:"Misafir",text:message,self:true});render("chat");toast("Mesajın yalnızca bu önizlemede gösterildi; canlı sohbet henüz bağlı değil.")}}}if(f.id==="letterForm"){let openDate=String(d.get("openDate")||"");if(!openDate||openDate<=today())return toast("Yarından sonraki bir tarih seç.");S.letter={id:newId(),title:String(d.get("title")||"").trim(),text:String(d.get("text")||"").trim(),openDate,isLocked:openDate>today()};if(save()){try{await saveCloudItem("letter",S.letter);render("letters");toast(db&&authUser?"Mektubun özel hesabına kaydedildi. Tarih kilidi henüz etkin değil.":"Mektup taslağın saklandı. Otomatik açılma etkin değil.")}catch(err){console.error(err);render("letters");toast("Taslak tarayıcıda saklandı fakat buluta eşitlenemedi: "+err.message)}}}});
 $("#modalClose").addEventListener("click",modalClose);$("#modalBackdrop").addEventListener("click",e=>{if(e.target.id==="modalBackdrop")modalClose()});$("#modalSwitch").addEventListener("click",()=>modalOpen(mode==="register"?"login":"register"));
 $("#authForm").addEventListener("submit",async e=>{
  e.preventDefault();
