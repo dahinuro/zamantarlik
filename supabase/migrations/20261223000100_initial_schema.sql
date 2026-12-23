@@ -275,7 +275,7 @@ as $
     where user_id = (select auth.uid()) and role in ('admin','moderator')
   );
 $;
-grant execute on function private.can_moderate() to authenticated;
+grant execute on function private.can_moderate() to anon, authenticated;
 
 create or replace function public.prepare_chat_message()
 returns trigger
