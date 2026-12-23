@@ -432,12 +432,93 @@ using (is_hidden = false or author_id = (select auth.uid()) or (select private.c
 drop policy if exists "identified users publish community posts" on public.community_posts;
 create policy "identified users publish community posts" on public.community_posts for insert to authenticated
 with check (author_id = (select auth.uid()));
+
+drop policy if exists "moderators update community posts" on public.community_posts;
+create policy "moderators update community posts"
+on public.community_posts for update to authenticated
+using ((select private.can_moderate()))
+with check ((select private.can_moderate()));
 drop policy if exists "authors update their own posts" on public.community_posts;
 create policy "authors update their own posts" on public.community_posts for update to authenticated
 using (author_id = (select auth.uid())) with check (author_id = (select auth.uid()));
 drop policy if exists "authors or moderators remove posts" on public.community_posts;
 create policy "authors or moderators remove posts" on public.community_posts for delete to authenticated
 using (author_id = (select auth.uid()) or (select private.can_moderate()));
+
+
+-- Admin-only directory function. It exposes only account-management fields and never content.
+create or replace function public.admin_user_directory(search_text text default null)
+returns table (
+  user_id uuid,
+  email text,
+  display_name text,
+  created_at timestamptz,
+  assigned_role text
+)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $
+begin
+  if not private.is_admin() then
+    raise exception 'Admin role required.';
+  end if;
+  return query
+    select u.id,
+           u.email::text,
+           coalesce(p.display_name, 'Misafir')::text,
+           u.created_at,
+           coalesce((
+             select ur.role::text from public.user_roles ur
+             where ur.user_id = u.id
+             order by case ur.role when 'admin' then 1 when 'moderator' then 2 else 3 end
+             limit 1
+           ), 'member')::text
+    from auth.users u
+    left join public.profiles p on p.id = u.id
+    where search_text is null
+       or trim(search_text) = ''
+       or lower(coalesce(u.email, '')) like '%' || lower(trim(search_text)) || '%'
+       or lower(coalesce(p.display_name, '')) like '%' || lower(trim(search_text)) || '%'
+       or u.id::text = trim(search_text)
+    order by u.created_at desc
+    limit 100;
+end;
+$;
+grant execute on function public.admin_user_directory(text) to authenticated;
+
+create or replace function public.admin_set_user_role(target_user_id uuid, new_role public.app_role)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  admin_count integer;
+begin
+  if not private.is_admin() then
+    raise exception 'Admin role required.';
+  end if;
+  if target_user_id is null then
+    raise exception 'User ID is required.';
+  end if;
+  if target_user_id = (select auth.uid()) and new_role <> 'admin' then
+    raise exception 'You cannot remove your own last admin access here.';
+  end if;
+  if new_role <> 'admin' then
+    select count(*) into admin_count from public.user_roles where role = 'admin';
+    if exists (select 1 from public.user_roles where user_id = target_user_id and role = 'admin')
+       and admin_count <= 1 then
+      raise exception 'The last administrator cannot be demoted.';
+    end if;
+  end if;
+  delete from public.user_roles where user_id = target_user_id;
+  insert into public.user_roles(user_id, role, granted_by)
+  values (target_user_id, new_role, (select auth.uid()));
+end;
+$;
+grant execute on function public.admin_set_user_role(uuid, public.app_role) to authenticated;
 
 -- Public lobby and member-only group/direct rooms.
 drop policy if exists "public rooms or room members can read rooms" on public.chat_rooms;
