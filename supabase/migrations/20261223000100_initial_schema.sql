@@ -1,0 +1,453 @@
+-- Zamantarlık initial secure data model
+-- Run once in Supabase Dashboard -> SQL Editor.
+-- Never place a Supabase secret/service_role key in browser code.
+
+create schema if not exists private;
+revoke all on schema private from public;
+grant usage on schema private to anon, authenticated;
+
+do $$ begin
+  create type public.content_visibility as enum ('private','selected','members','public');
+exception when duplicate_object then null; end $$;
+
+do $$ begin
+  create type public.app_role as enum ('admin','moderator','member');
+exception when duplicate_object then null; end $$;
+
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  username text unique,
+  display_name text not null default 'Zamantarlık üyesi',
+  bio text not null default '',
+  avatar_path text,
+  visibility public.content_visibility not null default 'private',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint profiles_username_length check (username is null or char_length(username) between 3 and 24),
+  constraint profiles_bio_length check (char_length(bio) <= 280)
+);
+
+create table if not exists public.user_roles (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  role public.app_role not null,
+  granted_at timestamptz not null default now(),
+  granted_by uuid references auth.users(id) on delete set null,
+  primary key (user_id, role)
+);
+
+create table if not exists public.memories (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null references auth.users(id) on delete cascade,
+  title text not null check (char_length(title) between 1 and 120),
+  body text not null default '' check (char_length(body) <= 12000),
+  memory_date date not null default current_date,
+  visibility public.content_visibility not null default 'private',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists memories_owner_date_idx on public.memories(owner_id, memory_date desc);
+create index if not exists memories_visibility_date_idx on public.memories(visibility, memory_date desc);
+
+create table if not exists public.special_dates (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null references auth.users(id) on delete cascade,
+  title text not null check (char_length(title) between 1 and 120),
+  note text not null default '' check (char_length(note) <= 3000),
+  event_date date not null,
+  visibility public.content_visibility not null default 'private',
+  created_at timestamptz not null default now()
+);
+create index if not exists special_dates_owner_date_idx on public.special_dates(owner_id, event_date);
+
+create table if not exists public.dreams (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null references auth.users(id) on delete cascade,
+  title text not null check (char_length(title) between 1 and 120),
+  note text not null default '' check (char_length(note) <= 5000),
+  target_date date,
+  completed_at timestamptz,
+  visibility public.content_visibility not null default 'private',
+  created_at timestamptz not null default now()
+);
+create index if not exists dreams_owner_idx on public.dreams(owner_id, created_at desc);
+
+-- A future letter is always private; it is not covered by public-content policies.
+create table if not exists public.future_letters (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null references auth.users(id) on delete cascade,
+  title text not null check (char_length(title) between 1 and 120),
+  body text not null check (char_length(body) between 1 and 20000),
+  open_at timestamptz not null,
+  opened_at timestamptz,
+  created_at timestamptz not null default now(),
+  constraint future_letters_open_after_creation check (open_at > created_at)
+);
+create index if not exists future_letters_owner_open_idx on public.future_letters(owner_id, open_at);
+
+-- Explicit grants for items shared with selected people.
+create table if not exists public.content_shares (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null references auth.users(id) on delete cascade,
+  grantee_id uuid not null references auth.users(id) on delete cascade,
+  content_type text not null check (content_type in ('memory','special_date','dream')),
+  content_id uuid not null,
+  created_at timestamptz not null default now(),
+  unique(owner_id, grantee_id, content_type, content_id),
+  check (owner_id <> grantee_id)
+);
+create index if not exists content_shares_grantee_idx on public.content_shares(grantee_id, content_type, content_id);
+create index if not exists content_shares_owner_idx on public.content_shares(owner_id);
+
+create table if not exists public.community_posts (
+  id uuid primary key default gen_random_uuid(),
+  author_id uuid not null references auth.users(id) on delete cascade,
+  title text not null check (char_length(title) between 1 and 140),
+  body text not null check (char_length(body) between 1 and 5000),
+  created_at timestamptz not null default now(),
+  edited_at timestamptz,
+  is_hidden boolean not null default false
+);
+create index if not exists community_posts_created_idx on public.community_posts(created_at desc) where is_hidden = false;
+
+create table if not exists public.chat_rooms (
+  id uuid primary key default gen_random_uuid(),
+  room_type text not null check (room_type in ('public','group','direct')),
+  title text not null check (char_length(title) between 1 and 100),
+  created_by uuid references auth.users(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.chat_room_members (
+  room_id uuid not null references public.chat_rooms(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  joined_at timestamptz not null default now(),
+  member_role text not null default 'member' check (member_role in ('owner','moderator','member')),
+  primary key (room_id, user_id)
+);
+create index if not exists chat_room_members_user_idx on public.chat_room_members(user_id, room_id);
+
+create table if not exists public.chat_messages (
+  id uuid primary key default gen_random_uuid(),
+  room_id uuid not null references public.chat_rooms(id) on delete cascade,
+  sender_id uuid not null references auth.users(id) on delete cascade,
+  body text not null check (char_length(body) between 1 and 2000),
+  created_at timestamptz not null default now(),
+  edited_at timestamptz,
+  deleted_at timestamptz
+);
+create index if not exists chat_messages_room_date_idx on public.chat_messages(room_id, created_at desc);
+
+create table if not exists public.content_reports (
+  id uuid primary key default gen_random_uuid(),
+  reporter_id uuid not null references auth.users(id) on delete cascade,
+  target_type text not null check (target_type in ('profile','memory','community_post','chat_message')),
+  target_id uuid not null,
+  reason text not null check (char_length(reason) between 3 and 1000),
+  status text not null default 'open' check (status in ('open','reviewing','resolved','dismissed')),
+  created_at timestamptz not null default now(),
+  reviewed_by uuid references auth.users(id) on delete set null,
+  reviewed_at timestamptz
+);
+create index if not exists content_reports_status_idx on public.content_reports(status, created_at desc);
+
+-- Helper functions are kept out of the exposed public API schema.
+create or replace function private.is_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.user_roles
+    where user_id = (select auth.uid()) and role = 'admin'
+  );
+$$;
+
+create or replace function private.is_room_member(_room_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.chat_room_members
+    where room_id = _room_id and user_id = (select auth.uid())
+  );
+$$;
+
+grant execute on function private.is_admin() to authenticated;
+grant execute on function private.is_room_member(uuid) to anon, authenticated;
+
+-- Automatically create a safe, private profile for every new auth identity.
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  chosen_name text;
+begin
+  chosen_name := coalesce(
+    nullif(trim(new.raw_user_meta_data ->> 'display_name'), ''),
+    nullif(split_part(coalesce(new.email, 'misafir'), '@', 1), ''),
+    'Misafir'
+  );
+
+  insert into public.profiles (id, display_name)
+  values (new.id, left(chosen_name, 60))
+  on conflict (id) do nothing;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created_zamantarlik on auth.users;
+create trigger on_auth_user_created_zamantarlik
+  after insert on auth.users
+  for each row execute procedure public.handle_new_user();
+
+-- Enable RLS on every user-facing table.
+alter table public.profiles enable row level security;
+alter table public.user_roles enable row level security;
+alter table public.memories enable row level security;
+alter table public.special_dates enable row level security;
+alter table public.dreams enable row level security;
+alter table public.future_letters enable row level security;
+alter table public.content_shares enable row level security;
+alter table public.community_posts enable row level security;
+alter table public.chat_rooms enable row level security;
+alter table public.chat_room_members enable row level security;
+alter table public.chat_messages enable row level security;
+alter table public.content_reports enable row level security;
+
+-- Profile visibility is opt-in. Public fields only; never store email in this table.
+drop policy if exists "profiles readable by owner or selected audience" on public.profiles;
+create policy "profiles readable by owner or selected audience"
+on public.profiles for select to anon, authenticated
+using (
+  id = (select auth.uid())
+  or visibility = 'public'
+  or (visibility = 'members' and (select auth.uid()) is not null and coalesce((select auth.jwt() ->> 'is_anonymous'), 'false') = 'false')
+);
+drop policy if exists "profile owner updates own profile" on public.profiles;
+create policy "profile owner updates own profile"
+on public.profiles for update to authenticated
+using (id = (select auth.uid()))
+with check (id = (select auth.uid()));
+
+drop policy if exists "users can read own role assignments" on public.user_roles;
+create policy "users can read own role assignments"
+on public.user_roles for select to authenticated
+using (user_id = (select auth.uid()) or (select private.is_admin()));
+
+-- Memories: owner can do everything; other viewers only see explicitly allowed rows.
+drop policy if exists "memories visible by chosen audience" on public.memories;
+create policy "memories visible by chosen audience"
+on public.memories for select to anon, authenticated
+using (
+  owner_id = (select auth.uid())
+  or visibility = 'public'
+  or (visibility = 'members' and (select auth.uid()) is not null and coalesce((select auth.jwt() ->> 'is_anonymous'), 'false') = 'false')
+  or (visibility = 'selected' and exists (
+    select 1 from public.content_shares s
+    where s.content_type = 'memory' and s.content_id = memories.id and s.grantee_id = (select auth.uid())
+  ))
+);
+drop policy if exists "owners create memories" on public.memories;
+create policy "owners create memories" on public.memories for insert to authenticated
+with check (owner_id = (select auth.uid()));
+drop policy if exists "owners update memories" on public.memories;
+create policy "owners update memories" on public.memories for update to authenticated
+using (owner_id = (select auth.uid())) with check (owner_id = (select auth.uid()));
+drop policy if exists "owners delete memories" on public.memories;
+create policy "owners delete memories" on public.memories for delete to authenticated
+using (owner_id = (select auth.uid()));
+
+-- Special dates.
+drop policy if exists "special dates visible by chosen audience" on public.special_dates;
+create policy "special dates visible by chosen audience"
+on public.special_dates for select to anon, authenticated
+using (
+  owner_id = (select auth.uid())
+  or visibility = 'public'
+  or (visibility = 'members' and (select auth.uid()) is not null and coalesce((select auth.jwt() ->> 'is_anonymous'), 'false') = 'false')
+  or (visibility = 'selected' and exists (
+    select 1 from public.content_shares s
+    where s.content_type = 'special_date' and s.content_id = special_dates.id and s.grantee_id = (select auth.uid())
+  ))
+);
+drop policy if exists "owners manage special dates" on public.special_dates;
+create policy "owners manage special dates"
+on public.special_dates for all to authenticated
+using (owner_id = (select auth.uid()))
+with check (owner_id = (select auth.uid()));
+
+-- Dreams.
+drop policy if exists "dreams visible by chosen audience" on public.dreams;
+create policy "dreams visible by chosen audience"
+on public.dreams for select to anon, authenticated
+using (
+  owner_id = (select auth.uid())
+  or visibility = 'public'
+  or (visibility = 'members' and (select auth.uid()) is not null and coalesce((select auth.jwt() ->> 'is_anonymous'), 'false') = 'false')
+  or (visibility = 'selected' and exists (
+    select 1 from public.content_shares s
+    where s.content_type = 'dream' and s.content_id = dreams.id and s.grantee_id = (select auth.uid())
+  ))
+);
+drop policy if exists "owners manage dreams" on public.dreams;
+create policy "owners manage dreams" on public.dreams for all to authenticated
+using (owner_id = (select auth.uid()))
+with check (owner_id = (select auth.uid()));
+
+-- Future letters are strictly private until an explicit future-letter delivery design exists.
+drop policy if exists "future letters are private to owner" on public.future_letters;
+create policy "future letters are private to owner"
+on public.future_letters for all to authenticated
+using (owner_id = (select auth.uid()))
+with check (owner_id = (select auth.uid()));
+
+-- Explicit sharing grants.
+drop policy if exists "share grants visible to owner or recipient" on public.content_shares;
+create policy "share grants visible to owner or recipient"
+on public.content_shares for select to authenticated
+using (owner_id = (select auth.uid()) or grantee_id = (select auth.uid()));
+drop policy if exists "owners create share grants" on public.content_shares;
+create policy "owners create share grants" on public.content_shares for insert to authenticated
+with check (owner_id = (select auth.uid()));
+drop policy if exists "owners revoke share grants" on public.content_shares;
+create policy "owners revoke share grants" on public.content_shares for delete to authenticated
+using (owner_id = (select auth.uid()));
+
+-- Public community posts are visible to all visitors. Publishing still requires a temporary or permanent identity.
+drop policy if exists "visible community posts are public" on public.community_posts;
+create policy "visible community posts are public"
+on public.community_posts for select to anon, authenticated
+using (is_hidden = false or author_id = (select auth.uid()) or (select private.is_admin()));
+drop policy if exists "identified users publish community posts" on public.community_posts;
+create policy "identified users publish community posts" on public.community_posts for insert to authenticated
+with check (author_id = (select auth.uid()));
+drop policy if exists "authors update their own posts" on public.community_posts;
+create policy "authors update their own posts" on public.community_posts for update to authenticated
+using (author_id = (select auth.uid())) with check (author_id = (select auth.uid()));
+drop policy if exists "authors or moderators remove posts" on public.community_posts;
+create policy "authors or moderators remove posts" on public.community_posts for delete to authenticated
+using (author_id = (select auth.uid()) or (select private.is_admin()));
+
+-- Public lobby and member-only group/direct rooms.
+drop policy if exists "public rooms or room members can read rooms" on public.chat_rooms;
+create policy "public rooms or room members can read rooms"
+on public.chat_rooms for select to anon, authenticated
+using (room_type = 'public' or (select private.is_room_member(id)));
+drop policy if exists "members read room membership" on public.chat_room_members;
+create policy "members read room membership"
+on public.chat_room_members for select to authenticated
+using (user_id = (select auth.uid()) or (select private.is_room_member(room_id)));
+drop policy if exists "users can join public rooms" on public.chat_room_members;
+create policy "users can join public rooms"
+on public.chat_room_members for insert to authenticated
+with check (
+  user_id = (select auth.uid())
+  and exists (select 1 from public.chat_rooms r where r.id = room_id and r.room_type = 'public')
+);
+drop policy if exists "users can leave own room membership" on public.chat_room_members;
+create policy "users can leave own room membership"
+on public.chat_room_members for delete to authenticated
+using (user_id = (select auth.uid()));
+
+drop policy if exists "public messages or room members can read messages" on public.chat_messages;
+create policy "public messages or room members can read messages"
+on public.chat_messages for select to anon, authenticated
+using (
+  exists (select 1 from public.chat_rooms r where r.id = room_id and r.room_type = 'public')
+  or (select private.is_room_member(room_id))
+  or (sender_id = (select auth.uid()))
+);
+drop policy if exists "users send messages as themselves" on public.chat_messages;
+create policy "users send messages as themselves"
+on public.chat_messages for insert to authenticated
+with check (
+  sender_id = (select auth.uid())
+  and char_length(trim(body)) between 1 and 2000
+  and (
+    exists (select 1 from public.chat_rooms r where r.id = room_id and r.room_type = 'public')
+    or (select private.is_room_member(room_id))
+  )
+);
+drop policy if exists "authors edit own chat messages" on public.chat_messages;
+create policy "authors edit own chat messages"
+on public.chat_messages for update to authenticated
+using (sender_id = (select auth.uid()))
+with check (sender_id = (select auth.uid()));
+drop policy if exists "authors or moderators delete messages" on public.chat_messages;
+create policy "authors or moderators delete messages"
+on public.chat_messages for delete to authenticated
+using (sender_id = (select auth.uid()) or (select private.is_admin()));
+
+-- Reports can be filed by any temporary or permanent authenticated user; only moderators/admins can review.
+drop policy if exists "users submit content reports" on public.content_reports;
+create policy "users submit content reports" on public.content_reports for insert to authenticated
+with check (reporter_id = (select auth.uid()));
+drop policy if exists "moderators review content reports" on public.content_reports;
+create policy "moderators review content reports" on public.content_reports for select to authenticated
+using (
+  (select private.is_admin())
+  or exists (
+    select 1 from public.user_roles ur
+    where ur.user_id = (select auth.uid()) and ur.role = 'moderator'
+  )
+);
+drop policy if exists "moderators update content reports" on public.content_reports;
+create policy "moderators update content reports" on public.content_reports for update to authenticated
+using (
+  (select private.is_admin())
+  or exists (select 1 from public.user_roles ur where ur.user_id = (select auth.uid()) and ur.role = 'moderator')
+)
+with check (
+  (select private.is_admin())
+  or exists (select 1 from public.user_roles ur where ur.user_id = (select auth.uid()) and ur.role = 'moderator')
+);
+
+-- Private media bucket. Public media delivery will use short-lived signed URLs after an access check.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('zamantarlik-media', 'zamantarlik-media', false, 10485760,
+  array['image/jpeg','image/png','image/webp','image/gif','audio/mpeg','audio/mp4','audio/webm','video/mp4','video/webm'])
+on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "users read own private media" on storage.objects;
+create policy "users read own private media"
+on storage.objects for select to authenticated
+using (bucket_id = 'zamantarlik-media' and (storage.foldername(name))[1] = (select auth.uid())::text);
+drop policy if exists "users upload own private media" on storage.objects;
+create policy "users upload own private media"
+on storage.objects for insert to authenticated
+with check (bucket_id = 'zamantarlik-media' and (storage.foldername(name))[1] = (select auth.uid())::text);
+drop policy if exists "users update own private media" on storage.objects;
+create policy "users update own private media"
+on storage.objects for update to authenticated
+using (bucket_id = 'zamantarlik-media' and (storage.foldername(name))[1] = (select auth.uid())::text)
+with check (bucket_id = 'zamantarlik-media' and (storage.foldername(name))[1] = (select auth.uid())::text);
+drop policy if exists "users delete own private media" on storage.objects;
+create policy "users delete own private media"
+on storage.objects for delete to authenticated
+using (bucket_id = 'zamantarlik-media' and (storage.foldername(name))[1] = (select auth.uid())::text);
+
+-- A public lobby for visitor/guest conversation. Guests authenticate anonymously before posting.
+insert into public.chat_rooms (id, room_type, title)
+values ('11111111-1111-4111-8111-111111111111', 'public', 'Açık Salon')
+on conflict (id) do nothing;
+
+-- Realtime publication: subscribe to message inserts/updates in the public lobby.
+do $$ begin
+  alter publication supabase_realtime add table public.chat_messages;
+exception when duplicate_object then null;
+when undefined_object then null;
+end $$;
+
+-- IMPORTANT: After creating your first permanent account, grant the owner role manually:
+-- insert into public.user_roles (user_id, role)
+-- select id, 'admin'::public.app_role from auth.users where email = 'YOUR_ACCOUNT_EMAIL'
+-- on conflict do nothing;
