@@ -546,6 +546,39 @@ end;
 $$;
 grant execute on function public.search_members(text) to authenticated;
 
+create or replace function public.publish_community_post(post_title text, post_body text, public_consent boolean)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  created_post_id uuid;
+begin
+  if (select auth.uid()) is null then
+    raise exception 'A guest or member account is required to publish.';
+  end if;
+  if public_consent is distinct from true then
+    raise exception 'You must explicitly confirm public publishing.';
+  end if;
+  if char_length(trim(coalesce(post_title, ''))) not between 1 and 140 then
+    raise exception 'Gönderi başlığı 1–140 karakter olmalı.';
+  end if;
+  if char_length(trim(coalesce(post_body, ''))) not between 1 and 5000 then
+    raise exception 'Gönderi metni 1–5000 karakter olmalı.';
+  end if;
+
+  insert into public.community_posts(author_id, title, body)
+  values ((select auth.uid()), trim(post_title), trim(post_body))
+  returning id into created_post_id;
+
+  return created_post_id;
+end;
+$;
+revoke all on function public.publish_community_post(text, text, boolean) from public;
+grant execute on function public.publish_community_post(text, text, boolean) to authenticated;
+
+
 create or replace function public.open_direct_room(other_user_id uuid)
 returns uuid
 language plpgsql
@@ -890,7 +923,7 @@ grant select, insert, update, delete on public.future_letters, public.future_let
 grant select, insert, delete on public.content_shares to authenticated;
 
 grant select on public.community_posts to anon, authenticated;
-grant insert, update, delete on public.community_posts to authenticated;
+grant update, delete on public.community_posts to authenticated;
 
 grant select on public.chat_rooms to anon, authenticated;
 grant select, insert, delete on public.chat_room_members to authenticated;
