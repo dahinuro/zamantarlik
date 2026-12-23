@@ -14,7 +14,8 @@ Zamantarlık; insanların anılarını saklayabildiği, geleceğe mektuplar bır
 - Geleceğe mektup ve zaman kapsülü
 - Her içerik için görünürlük tercihi: yalnızca ben, seçtiklerim, üyeler, herkes
 - Herkese açık topluluk akışı ve gönderi yayımlarken açık onay
-- Ziyaretçilerin katılabildiği açık sohbet salonu arayüzü
+- Ziyaretçilerin katılabildiği açık sohbet salonu ve üyeler için bire bir özel mesaj arayüzü
+- Üye arama, profil görünürlüğü ve kullanıcı adı ayarları
 - Supabase anonim misafir oturumu, e-posta kayıt/giriş akışı ve misafir hesabını kalıcı hesaba dönüştürme
 - Bulut veritabanına kayıt ve açık sohbet için Realtime istemci bağlantıları
 - Yönetici/moderatör rolüyle korunan ayrı yönetim paneli
@@ -52,7 +53,7 @@ Bu nedenle:
 Kurulum için [supabase/SETUP.md](supabase/SETUP.md) dosyasını izle.
 
 ## Henüz geliştirilmesi gerekenler
-- Üyeler arası özel mesajlaşma ve grup sohbeti arayüzü (veri modeli hazır)
+- Grup sohbeti arayüzü ve grup davet/yönetim akışı (veri modeli hazır)
 - Profil düzenleme, arkadaş/izin yönetimi ve engelleme akışları
 - Fotoğraf, video ve ses yükleme arayüzü
 - Yönetim panelinde daha kapsamlı üye işlemleri ve denetim kayıtları
