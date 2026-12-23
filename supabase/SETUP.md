@@ -74,7 +74,8 @@ Yönetim paneli kullanıcı e-postalarını yalnızca admin rolüne gösterir. M
 
 ## 7. Yayına çıkmadan önce test et
 
-- İki farklı hesapla kayıt, e-posta doğrulama ve giriş/çıkış.
+- İki farklı hesapla kayıt, e-posta doğrulama, profil görünürlüğü ve giriş/çıkış.
+- Üye arama ve bire bir özel sohbet; başka bir hesabın özel mesajları hiçbir koşulda okunamamalı.
 - Anonim misafir oturumu ve misafir hesabından kalıcı üyeliğe geçiş.
 - Özel bir anının ikinci bir hesapta görünmediği.
 - Herkese açık bir paylaşımın ziyaretçiye göründüğü.
