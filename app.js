@@ -29,7 +29,8 @@ const db=(window.supabase&&window.supabase.createClient&&CLOUD_CFG.url&&CLOUD_CF
   : null;
 const PENDING_PASSWORD_KEY="zamantarlik_pending_password_setup";
 const PUBLIC_LOBBY_ID="11111111-1111-4111-8111-111111111111";
-let authUser=null, chatChannel=null, chatLoading=false, chatLoaded=false;
+let authUser=null, chatChannel=null, chatLoading=false, chatLoaded=false, dmThreads=[],dmLoaded=false,dmLoading=false,currentDmRoom=null,currentDmTitle="";
+const directChannels=new Map();
 function newId(){return crypto.randomUUID?crypto.randomUUID():"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==="x"?r:(r&3|8)).toString(16)})}
 function cloudReady(){return !!db}
 function publicUser(){return !!authUser&&!authUser.is_anonymous}
@@ -144,9 +145,9 @@ function subscribePublicChat(){
    if(view==="chat")render("chat");
  }).subscribe();
 }
-async function sendChatMessage(body){
+async function sendChatMessage(body,roomId=PUBLIC_LOBBY_ID){
  if(!db||!authUser)throw new Error("Canlı sohbet için misafir oturumu kurulamadı.");
- const {error}=await db.from("chat_messages").insert({room_id:PUBLIC_LOBBY_ID,sender_id:authUser.id,body});
+ const {error}=await db.from("chat_messages").insert({room_id:roomId,sender_id:authUser.id,body});
  if(error)throw error;
 }
 
@@ -211,11 +212,86 @@ function publicCommunity(){
  '<form class="entry-form" id="communityPostForm"><div class="form-field"><label>GÖNDERİ BAŞLIĞI</label><input name="title" maxlength="140" required placeholder="Hikâyene bir başlık ver"></div><div class="form-field"><label>HİKÂYEN</label><textarea name="body" maxlength="5000" required placeholder="Paylaşmak istediğin anı, düşünceyi veya hikâyeyi anlat…"></textarea></div><label class="public-confirm"><input type="checkbox" name="publicConsent" required> Bu gönderiyi herkese açık olarak yayımladığımı anlıyorum.</label><div class="form-actions"><span class="form-hint">Özel anıların otomatik olarak burada görünmez.</span><button class="small-button dark">Herkese açık yayımla</button></div></form></section>'+
  '<div class="community-access-note">Gizli anılar, özel mektuplar ve kişisel tarihler bu alana otomatik aktarılmaz. Herkese açık paylaşım ayrı ve bilinçli bir seçimdir.</div>';
 }
+async function refreshDirectThreads(){
+ if(!db||!publicUser())return;
+ const memberships=await db.from("chat_room_members")
+  .select("room_id,joined_at,chat_rooms!inner(id,title,room_type)")
+  .eq("user_id",authUser.id).eq("chat_rooms.room_type","direct")
+  .order("joined_at",{ascending:false}).limit(30);
+ if(memberships.error)throw memberships.error;
+ const roomIds=memberships.data.map(x=>x.room_id);
+ if(!roomIds.length){dmThreads=[];dmLoaded=true;return}
+ const peers=await db.from("chat_room_members").select("room_id,user_id")
+  .in("room_id",roomIds).neq("user_id",authUser.id);
+ if(peers.error)throw peers.error;
+ const userIds=[...new Set(peers.data.map(x=>x.user_id))];
+ const profiles=userIds.length?await db.from("profiles").select("id,username,display_name").in("id",userIds):{data:[],error:null};
+ if(profiles.error)throw profiles.error;
+ const byId=new Map(profiles.data.map(x=>[x.id,x]));
+ dmThreads=memberships.data.map(x=>{
+  const peer=peers.data.find(p=>p.room_id===x.room_id);
+  const profile=peer?byId.get(peer.user_id):null;
+  return {roomId:x.room_id,title:profile?.display_name||profile?.username||"Üye",username:profile?.username||""};
+ });
+ dmLoaded=true;
+}
+function dmThreadList(){
+ if(!dmThreads.length)return '<div class="empty-panel">Henüz özel sohbetin yok. Bir üye ara ve ilk mesajını gönder.</div>';
+ return dmThreads.map(x=>'<button class="dm-thread" data-direct-room="'+esc(x.roomId)+'" data-direct-title="'+esc(x.title)+'"><span class="dm-avatar">'+esc((x.title||"Ü").slice(0,1).toLocaleUpperCase("tr-TR"))+'</span><span><strong>'+esc(x.title)+'</strong><small>'+(x.username?"@"+esc(x.username):"Özel sohbet")+'</small></span><b>→</b></button>').join("");
+}
+function memberChatSection(){
+ if(!publicUser())return '<section class="preview-panel"><h3>Üyeler arası özel mesajlar</h3><p class="panel-subtitle">Ücretsiz üyelik oluşturarak diğer üyeleri bulabilir ve bire bir özel sohbet başlatabilirsin.</p><button class="button button-primary button-small" data-open="register">Ücretsiz hesap oluştur ↗</button></section>';
+ return '<section class="preview-panel"><div class="preview-toolbar"><h2>Özel mesajların</h2><span class="record-badge">ÜYELERE ÖZEL</span></div><p class="panel-subtitle">Görünen ad veya kullanıcı adıyla bir üye ara. Aramada yalnızca profilini üyelere veya herkese açık yapmış kişiler çıkar.</p><form id="memberSearchForm" class="member-search"><input name="query" minlength="2" maxlength="50" placeholder="Örn. deniz veya @deniz" required><button class="button button-primary button-small">Üye ara</button></form><div id="memberSearchResults" class="member-search-results"></div><div class="dm-list-heading">SON SOHBETLER</div><div id="directThreads">'+dmThreadList()+'</div></section>'+
+ '<section class="preview-panel" id="directChatPanel"><div class="preview-toolbar"><h2 id="directChatTitle">'+(currentDmRoom?esc(currentDmTitle):"Özel sohbet seç")+'</h2><span class="record-badge">ÖZEL</span></div><div id="directMessages" class="chat-messages">'+(currentDmRoom?'<div class="empty-panel">Mesajlar yükleniyor…</div>':'<div class="empty-panel">Bir üyeye tıklayarak özel sohbetini aç.</div>')+'</div><form id="directChatForm" class="chat-compose" '+(currentDmRoom?'':'hidden')+'><input name="message" maxlength="2000" placeholder="Özel mesajını yaz…" required><button class="button button-primary button-small">Gönder</button></form><div class="community-access-note">Özel sohbeti yalnızca o sohbetin iki üyesi okuyabilir. Mesajlar açık salonda veya herkese açık akışta gösterilmez.</div></section>';
+}
+function renderMemberSearchResults(members){
+ const target=$("#memberSearchResults");if(!target)return;
+ target.innerHTML=members.length?members.map(x=>'<button class="member-result" data-open-member="'+esc(x.user_id)+'" data-member-name="'+esc(x.display_name||x.username||"Üye")+'"><span class="dm-avatar">'+esc((x.display_name||x.username||"Ü").slice(0,1).toLocaleUpperCase("tr-TR"))+'</span><span><strong>'+esc(x.display_name||"Üye")+'</strong><small>'+(x.username?"@"+esc(x.username):"Zamantarlık üyesi")+'</small></span><b>Mesaj gönder →</b></button>').join(""):'<div class="empty-panel">Eşleşen üye bulunamadı. Kullanıcı adı veya görünen adın en az iki harfini dene.</div>';
+}
+function renderDirectMessages(items){
+ const target=$("#directMessages");if(!target)return;
+ target.innerHTML=items.length?items.map(x=>'<div class="chat-message '+(x.sender_id===authUser.id?"chat-self":"")+'"><div class="chat-avatar">'+esc((x.sender_display_name||"Ü").slice(0,1))+'</div><div class="chat-bubble"><strong>'+esc(x.sender_id===authUser.id?"Sen":x.sender_display_name||"Üye")+'</strong><p>'+esc(x.body)+'</p><small>'+esc(new Date(x.created_at).toLocaleString("tr-TR"))+'</small></div></div>').join(""):'<div class="empty-panel">Bu sohbetin ilk mesajını sen yazabilirsin.</div>';
+ target.scrollTop=target.scrollHeight;
+}
+async function loadDirectMessages(roomId){
+ if(!db||!authUser||!roomId)return;
+ const result=await db.from("chat_messages").select("id,body,sender_id,sender_display_name,created_at")
+  .eq("room_id",roomId).is("deleted_at",null).order("created_at",{ascending:true}).limit(100);
+ if(result.error)throw result.error;
+ renderDirectMessages(result.data||[]);
+}
+function subscribeDirectRoom(roomId){
+ if(directChannels.has(roomId))return;
+ const channel=db.channel("zamantarlik-dm-"+roomId)
+  .on("postgres_changes",{event:"INSERT",schema:"public",table:"chat_messages",filter:"room_id=eq."+roomId},payload=>{
+    if(currentDmRoom===roomId)loadDirectMessages(roomId).catch(err=>console.error(err));
+  }).subscribe();
+ directChannels.set(roomId,channel);
+}
+async function openDirectChat(userId,title,roomId=null){
+ if(!db||!publicUser()){modalOpen("register");return}
+ let id=roomId;
+ if(!id){
+  const result=await db.rpc("open_direct_room",{other_user_id:userId});
+  if(result.error)throw result.error;
+  id=result.data;
+ }
+ currentDmRoom=id;currentDmTitle=title||"Özel sohbet";
+ dmLoaded=false;
+ render("chat");
+ await loadDirectMessages(id);
+ subscribeDirectRoom(id);
+ await refreshDirectThreads();
+ const list=$("#directThreads");if(list)list.innerHTML=dmThreadList();
+ $("#directChatTitle").textContent=currentDmTitle;
+ $("#directChatForm").hidden=false;
+ $("#directChatForm input")?.focus();
+}
 function guestChat(){
 const samples=[{name:"Ece",text:"Herkese merhaba! Bugün burada olmak çok güzel. ☀"},{name:"Can",text:"Bir anı defterine ilk ne yazardınız?"},{name:"Duru",text:"Ben sanırım çocukluğumun yaz tatillerini yazardım. 🌿"}];
 const messages=(db&&authUser?chatDemoMessages:samples.concat(chatDemoMessages));
-return '<section class="preview-panel"><div class="preview-toolbar"><h2>Açık Salon</h2><span class="record-badge">MİSAFİR ERİŞİMİ</span></div><p class="panel-subtitle">Ziyaretçilerin misafir hesabıyla katılabildiği genel sohbet alanı.</p><div class="chat-messages">'+messages.map((m,i)=>'<div class="chat-message '+(m.self?'chat-self':'')+'"><div class="chat-avatar">'+esc(m.name.slice(0,1))+'</div><div class="chat-bubble"><strong>'+esc(m.name)+'</strong><p>'+esc(m.text)+'</p></div></div>').join('')+'</div><form class="chat-compose" id="chatPreviewForm"><input name="message" maxlength="240" placeholder="Sohbete bir selam bırak…" required><button class="button button-primary button-small">Gönder</button></form><div class="community-access-note">${db?"Canlı salon: mesajlar açık odaya iletilir. Kişisel mesajlar bu alanda gösterilmez.":"Bu ekran yerel önizlemedir. Supabase bağlantısı tamamlandığında mesajlar ziyaretçilere canlı iletilir."}</div></section>'+
-'<section class="preview-panel"><h3>Özel mesajlar</h3><p class="panel-subtitle">Üyeler birbirlerine özel mesaj gönderebilir. Özel mesajlar ve grup sohbeti, hesap doğrulaması ve kötüye kullanım önlemleriyle birlikte açılacak.</p><button class="button button-primary button-small" data-open="register">Ücretsiz hesap oluştur ↗</button></section>';
+return '<section class="preview-panel"><div class="preview-toolbar"><h2>Açık Salon</h2><span class="record-badge">MİSAFİR ERİŞİMİ</span></div><p class="panel-subtitle">Ziyaretçilerin misafir hesabıyla katılabildiği genel sohbet alanı.</p><div class="chat-messages">'+messages.map(m=>'<div class="chat-message '+(m.self?'chat-self':'')+'"><div class="chat-avatar">'+esc(m.name.slice(0,1))+'</div><div class="chat-bubble"><strong>'+esc(m.name)+'</strong><p>'+esc(m.text)+'</p></div></div>').join('')+'</div><form class="chat-compose" id="chatPreviewForm"><input name="message" maxlength="240" placeholder="Sohbete bir selam bırak…" required><button class="button button-primary button-small">Gönder</button></form><div class="community-access-note">'+(db?"Canlı salon: mesajlar açık odaya iletilir. Kişisel mesajlar bu alanda gösterilmez.":"Bu ekran yerel önizlemedir. Supabase bağlantısı tamamlandığında mesajlar ziyaretçilere canlı iletilir.")+'</div></section>'+
+ memberChatSection();
 }
 function render(v){view=v;nav();let names={overview:["Hoş geldin, misafir.","Bugün saklamak istediğin küçük bir an var mı?"],memories:["Anı defterim","Küçük anlar, büyük hatıralar."],dates:["Özel günlerim","Senin için anlamı olan tarihler."],dreams:["Hayallerim","Yarın için kendine bir yer aç."],letters:["Geleceğe mektup","Bugünkü senden yarına bir selam."],community:["Topluluk","Birlikte paylaşmak isteyenler için."],chat:["Sohbet","Yeni dostluklar için güvenli bir alan."]};$("#previewTitle").textContent=names[v][0];$("#previewSubtitle").textContent=names[v][1];let h="";
 if(v==="overview")h=overview();
@@ -263,7 +339,7 @@ function modalClose(){$("#modalBackdrop").hidden=true;document.body.style.overfl
 $("#startGuest").addEventListener("click",enter);$("#startGuest2").addEventListener("click",enter);$("#startGuest3").addEventListener("click",enter);
 $("#backHome").addEventListener("click",e=>{e.preventDefault();home()});$("#previewHome").addEventListener("click",home);
 $("#previewNav").addEventListener("click",e=>{let b=e.target.closest("[data-view]");if(b)render(b.dataset.view)});
-document.addEventListener("click",e=>{let o=e.target.closest("[data-open]");if(o){e.preventDefault();modalOpen(o.dataset.open);return}let a=e.target.closest("[data-action]");if(a){if(a.dataset.action==="letter")render("letters");else openEntry(a.dataset.action)}if(e.target.closest("[data-cancel]"))render(view);if(e.target.closest("[data-delete-letter]")&&confirm("Mektubu silmek istiyor musun?")){
+document.addEventListener("click",e=>{const dm=e.target.closest("[data-open-member]");if(dm){openDirectChat(dm.dataset.openMember,dm.dataset.memberName).catch(err=>{console.error(err);toast(err.message||"Sohbet açılamadı.")});return}const thread=e.target.closest("[data-direct-room]");if(thread){openDirectChat(null,thread.dataset.directTitle,thread.dataset.directRoom).catch(err=>toast(err.message));return}let o=e.target.closest("[data-open]");if(o){e.preventDefault();modalOpen(o.dataset.open);return}let a=e.target.closest("[data-action]");if(a){if(a.dataset.action==="letter")render("letters");else openEntry(a.dataset.action)}if(e.target.closest("[data-cancel]"))render(view);if(e.target.closest("[data-delete-letter]")&&confirm("Mektubu silmek istiyor musun?")){
  (async()=>{
   const id=S.letter?.id;
   if(db&&authUser&&id){
@@ -277,7 +353,22 @@ document.addEventListener("click",e=>{let o=e.target.closest("[data-open]");if(o
   if(save()){render("letters");toast("Mektup silindi.")}
  })().catch(err=>{console.error(err);toast("Mektup silinemedi: "+err.message)});
 }});
-$("#previewContent").addEventListener("submit",async e=>{e.preventDefault();let f=e.target,d=new FormData(f);if(f.id==="entryForm"){let k=f.dataset.kind,key=cfg[k][6];if(!publicUser()&&S[key].length>=({memories:3,dates:2,dreams:1}[key]))return toast("Misafir hakkın doldu.");let title=String(d.get("title")||"").trim();if(!title)return;S[key].push({id:newId(),title,text:String(d.get("text")||"").trim(),date:String(d.get("date")||""),visibility:String(d.get("visibility")||"private")});if(save()){try{await saveCloudItem(k,S[key][S[key].length-1]);render(k==="memory"?"memories":k==="date"?"dates":"dreams");toast(db&&authUser?"Anın güvenli hesabına kaydedildi.":"Güzel bir iz bıraktın. Bu tarayıcıda saklandı.")}catch(err){console.error(err);render(k==="memory"?"memories":k==="date"?"dates":"dreams");toast("Tarayıcıya kaydedildi ancak bulut eşitlemesi başarısız: "+err.message)}}}
+$("#previewContent").addEventListener("submit",async e=>{e.preventDefault();let f=e.target,d=new FormData(f);if(f.id==="memberSearchForm"){
+ const query=String(d.get("query")||"").trim().replace(/^@/,"");
+ if(query.length<2)return toast("En az iki karakter yaz.");
+ const box=$("#memberSearchResults");if(box)box.innerHTML='<div class="empty-panel">Üyeler aranıyor…</div>';
+ const result=await db.rpc("search_members",{search_text:query});
+ if(result.error){toast(result.error.message);return}
+ renderMemberSearchResults(result.data||[]);
+ return;
+ }
+ if(f.id==="directChatForm"){
+ const message=String(d.get("message")||"").trim();if(!message||!currentDmRoom)return;
+ try{await sendChatMessage(message,currentDmRoom);f.reset();await loadDirectMessages(currentDmRoom)}
+ catch(err){toast("Özel mesaj gönderilemedi: "+err.message)}
+ return;
+ }
+ if(f.id==="entryForm"){let k=f.dataset.kind,key=cfg[k][6];if(!publicUser()&&S[key].length>=({memories:3,dates:2,dreams:1}[key]))return toast("Misafir hakkın doldu.");let title=String(d.get("title")||"").trim();if(!title)return;S[key].push({id:newId(),title,text:String(d.get("text")||"").trim(),date:String(d.get("date")||""),visibility:String(d.get("visibility")||"private")});if(save()){try{await saveCloudItem(k,S[key][S[key].length-1]);render(k==="memory"?"memories":k==="date"?"dates":"dreams");toast(db&&authUser?"Anın güvenli hesabına kaydedildi.":"Güzel bir iz bıraktın. Bu tarayıcıda saklandı.")}catch(err){console.error(err);render(k==="memory"?"memories":k==="date"?"dates":"dreams");toast("Tarayıcıya kaydedildi ancak bulut eşitlemesi başarısız: "+err.message)}}}
 if(f.id==="communityPostForm"){
  let title=String(d.get("title")||"").trim(),body=String(d.get("body")||"").trim(),consent=d.get("publicConsent")==="on";
  if(!title||!body||!consent)return toast("Yayımlamadan önce açık paylaşım onayını işaretle.");
