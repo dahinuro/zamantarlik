@@ -20,7 +20,7 @@ create table if not exists public.profiles (
   display_name text not null default 'Zamantarlık üyesi',
   bio text not null default '',
   avatar_path text,
-  visibility public.content_visibility not null default 'private',
+  visibility public.content_visibility not null default 'members',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint profiles_username_length check (username is null or char_length(username) between 3 and 24),
@@ -558,6 +558,98 @@ begin
 end;
 $$;
 grant execute on function public.admin_set_user_role(uuid, public.app_role) to authenticated;
+
+-- Member search returns only members who allow member-level profile discovery.
+create or replace function public.search_members(search_text text default null)
+returns table (
+  user_id uuid,
+  username text,
+  display_name text
+)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $
+begin
+  if (select auth.uid()) is null
+     or coalesce((select auth.jwt() ->> 'is_anonymous'), 'false') = 'true' then
+    raise exception 'A permanent member account is required.';
+  end if;
+
+  return query
+    select p.id, p.username, p.display_name
+    from public.profiles p
+    join auth.users u on u.id = p.id
+    where u.is_anonymous = false
+      and p.id <> (select auth.uid())
+      and p.visibility in ('members','public')
+      and (
+        search_text is null or trim(search_text) = ''
+        or lower(coalesce(p.username,'')) like '%' || lower(trim(search_text)) || '%'
+        or lower(p.display_name) like '%' || lower(trim(search_text)) || '%'
+      )
+    order by p.display_name
+    limit 30;
+end;
+$;
+grant execute on function public.search_members(text) to authenticated;
+
+-- Open an existing one-to-one room or create it for two permanent member accounts.
+create or replace function public.open_direct_room(other_user_id uuid)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  current_user_id uuid := (select auth.uid());
+  target_is_anonymous boolean;
+  target_visibility public.content_visibility;
+  room_id uuid;
+begin
+  if current_user_id is null
+     or coalesce((select auth.jwt() ->> 'is_anonymous'), 'false') = 'true' then
+    raise exception 'A permanent member account is required for private messages.';
+  end if;
+  if other_user_id is null or other_user_id = current_user_id then
+    raise exception 'Choose another member.';
+  end if;
+
+  select u.is_anonymous, p.visibility
+    into target_is_anonymous, target_visibility
+  from auth.users u
+  join public.profiles p on p.id = u.id
+  where u.id = other_user_id;
+
+  if not found or target_is_anonymous or target_visibility not in ('members','public') then
+    raise exception 'This member is not available for private messages.';
+  end if;
+
+  select r.id into room_id
+  from public.chat_rooms r
+  where r.room_type = 'direct'
+    and exists (select 1 from public.chat_room_members m where m.room_id = r.id and m.user_id = current_user_id)
+    and exists (select 1 from public.chat_room_members m where m.room_id = r.id and m.user_id = other_user_id)
+    and (select count(*) from public.chat_room_members m where m.room_id = r.id) = 2
+  limit 1;
+
+  if room_id is null then
+    insert into public.chat_rooms(room_type, title, created_by)
+    values ('direct', 'Özel sohbet', current_user_id)
+    returning id into room_id;
+
+    insert into public.chat_room_members(room_id, user_id, member_role)
+    values
+      (room_id, current_user_id, 'owner'),
+      (room_id, other_user_id, 'member');
+  end if;
+
+  return room_id;
+end;
+$;
+grant execute on function public.open_direct_room(uuid) to authenticated;
+
 
 -- Public lobby and member-only group/direct rooms.
 drop policy if exists "public rooms or room members can read rooms" on public.chat_rooms;
