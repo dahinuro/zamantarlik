@@ -87,3 +87,7 @@ h1,h2,h3,p{margin-top:0}.hero h1{font:500 clamp(54px,6vw,78px)/1.08 var(--serif)
 #directChatForm .button{flex:none}
 #directChatPanel .chat-bubble small{display:block;font-size:8px;color:#9ca095;margin-top:5px}
 @media(max-width:680px){.member-search{flex-direction:column}.member-search .button{width:100%}.member-result>b{font-size:8px}.preview-actions{gap:4px}.preview-actions .button{padding:8px 9px}}
+
+.record-delete{border:0;background:transparent;color:#a18a6b;font-size:17px;line-height:1;padding:3px 5px;align-self:center}
+.record-delete:hover{color:#9a5949}
+.field-help{font-size:8px;color:#969d92;line-height:1.5}
