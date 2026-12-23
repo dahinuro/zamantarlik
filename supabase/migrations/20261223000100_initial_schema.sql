@@ -98,6 +98,34 @@ create table if not exists public.content_shares (
 create index if not exists content_shares_grantee_idx on public.content_shares(grantee_id, content_type, content_id);
 create index if not exists content_shares_owner_idx on public.content_shares(owner_id);
 
+create or replace function public.validate_content_share_owner()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  actual_owner uuid;
+begin
+  if new.content_type = 'memory' then
+    select owner_id into actual_owner from public.memories where id = new.content_id;
+  elsif new.content_type = 'special_date' then
+    select owner_id into actual_owner from public.special_dates where id = new.content_id;
+  elsif new.content_type = 'dream' then
+    select owner_id into actual_owner from public.dreams where id = new.content_id;
+  end if;
+  if actual_owner is null or actual_owner <> new.owner_id then
+    raise exception 'Only the content owner can share this item.';
+  end if;
+  return new;
+end;
+$;
+drop trigger if exists validate_zamantarlik_content_share_owner on public.content_shares;
+create trigger validate_zamantarlik_content_share_owner
+before insert or update on public.content_shares
+for each row execute procedure public.validate_content_share_owner();
+
+
 create table if not exists public.community_posts (
   id uuid primary key default gen_random_uuid(),
   author_id uuid not null references auth.users(id) on delete cascade,
@@ -108,6 +136,30 @@ create table if not exists public.community_posts (
   is_hidden boolean not null default false
 );
 create index if not exists community_posts_created_idx on public.community_posts(created_at desc) where is_hidden = false;
+
+create or replace function public.limit_community_post_rate()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare recent_count integer;
+begin
+  select count(*) into recent_count
+  from public.community_posts p
+  where p.author_id = new.author_id
+    and p.created_at > now() - interval '1 minute';
+  if recent_count >= 2 then
+    raise exception 'Biraz beklemeden yeni bir paylaşım yapamazsın.';
+  end if;
+  return new;
+end;
+$;
+drop trigger if exists limit_zamantarlik_community_posts on public.community_posts;
+create trigger limit_zamantarlik_community_posts
+before insert on public.community_posts
+for each row execute procedure public.limit_community_post_rate();
+
 
 create table if not exists public.chat_rooms (
   id uuid primary key default gen_random_uuid(),
@@ -302,7 +354,7 @@ using (
   or (visibility = 'members' and (select auth.uid()) is not null and coalesce((select auth.jwt() ->> 'is_anonymous'), 'false') = 'false')
   or (visibility = 'selected' and exists (
     select 1 from public.content_shares s
-    where s.content_type = 'memory' and s.content_id = memories.id and s.grantee_id = (select auth.uid())
+    where s.content_type = 'memory' and s.content_id = memories.id and s.owner_id = memories.owner_id and s.grantee_id = (select auth.uid())
   ))
 );
 drop policy if exists "owners create memories" on public.memories;
@@ -325,7 +377,7 @@ using (
   or (visibility = 'members' and (select auth.uid()) is not null and coalesce((select auth.jwt() ->> 'is_anonymous'), 'false') = 'false')
   or (visibility = 'selected' and exists (
     select 1 from public.content_shares s
-    where s.content_type = 'special_date' and s.content_id = special_dates.id and s.grantee_id = (select auth.uid())
+    where s.content_type = 'special_date' and s.content_id = special_dates.id and s.owner_id = special_dates.owner_id and s.grantee_id = (select auth.uid())
   ))
 );
 drop policy if exists "owners manage special dates" on public.special_dates;
@@ -344,7 +396,7 @@ using (
   or (visibility = 'members' and (select auth.uid()) is not null and coalesce((select auth.jwt() ->> 'is_anonymous'), 'false') = 'false')
   or (visibility = 'selected' and exists (
     select 1 from public.content_shares s
-    where s.content_type = 'dream' and s.content_id = dreams.id and s.grantee_id = (select auth.uid())
+    where s.content_type = 'dream' and s.content_id = dreams.id and s.owner_id = dreams.owner_id and s.grantee_id = (select auth.uid())
   ))
 );
 drop policy if exists "owners manage dreams" on public.dreams;
@@ -375,7 +427,7 @@ using (owner_id = (select auth.uid()));
 drop policy if exists "visible community posts are public" on public.community_posts;
 create policy "visible community posts are public"
 on public.community_posts for select to anon, authenticated
-using (is_hidden = false or author_id = (select auth.uid()) or (select private.is_admin()));
+using (is_hidden = false or author_id = (select auth.uid()) or (select private.can_moderate()));
 drop policy if exists "identified users publish community posts" on public.community_posts;
 create policy "identified users publish community posts" on public.community_posts for insert to authenticated
 with check (author_id = (select auth.uid()));
@@ -384,7 +436,7 @@ create policy "authors update their own posts" on public.community_posts for upd
 using (author_id = (select auth.uid())) with check (author_id = (select auth.uid()));
 drop policy if exists "authors or moderators remove posts" on public.community_posts;
 create policy "authors or moderators remove posts" on public.community_posts for delete to authenticated
-using (author_id = (select auth.uid()) or (select private.is_admin()));
+using (author_id = (select auth.uid()) or (select private.can_moderate()));
 
 -- Public lobby and member-only group/direct rooms.
 drop policy if exists "public rooms or room members can read rooms" on public.chat_rooms;
@@ -429,12 +481,36 @@ with check (
 drop policy if exists "authors edit own chat messages" on public.chat_messages;
 create policy "authors edit own chat messages"
 on public.chat_messages for update to authenticated
-using (sender_id = (select auth.uid()))
-with check (sender_id = (select auth.uid()));
+using (
+  sender_id = (select auth.uid())
+  and (exists (select 1 from public.chat_rooms r where r.id = room_id and r.room_type = 'public') or (select private.is_room_member(room_id)))
+)
+with check (
+  sender_id = (select auth.uid())
+  and (exists (select 1 from public.chat_rooms r where r.id = room_id and r.room_type = 'public') or (select private.is_room_member(room_id)))
+);
 drop policy if exists "authors or moderators delete messages" on public.chat_messages;
 create policy "authors or moderators delete messages"
 on public.chat_messages for delete to authenticated
-using (sender_id = (select auth.uid()) or (select private.is_admin()));
+using (sender_id = (select auth.uid()) or (select private.can_moderate()));
+
+
+create or replace function public.guard_chat_message_update()
+returns trigger
+language plpgsql
+set search_path = ''
+as $
+begin
+  if new.sender_id <> old.sender_id or new.room_id <> old.room_id then
+    raise exception 'Chat sender and room cannot be changed.';
+  end if;
+  return new;
+end;
+$;
+drop trigger if exists guard_zamantarlik_chat_message_update on public.chat_messages;
+create trigger guard_zamantarlik_chat_message_update
+before update on public.chat_messages
+for each row execute procedure public.guard_chat_message_update();
 
 -- Reports can be filed by any temporary or permanent authenticated user; only moderators/admins can review.
 drop policy if exists "users submit content reports" on public.content_reports;
@@ -443,7 +519,7 @@ with check (reporter_id = (select auth.uid()));
 drop policy if exists "moderators review content reports" on public.content_reports;
 create policy "moderators review content reports" on public.content_reports for select to authenticated
 using (
-  (select private.is_admin())
+  (select private.can_moderate())
   or exists (
     select 1 from public.user_roles ur
     where ur.user_id = (select auth.uid()) and ur.role = 'moderator'
@@ -452,11 +528,11 @@ using (
 drop policy if exists "moderators update content reports" on public.content_reports;
 create policy "moderators update content reports" on public.content_reports for update to authenticated
 using (
-  (select private.is_admin())
+  (select private.can_moderate())
   or exists (select 1 from public.user_roles ur where ur.user_id = (select auth.uid()) and ur.role = 'moderator')
 )
 with check (
-  (select private.is_admin())
+  (select private.can_moderate())
   or exists (select 1 from public.user_roles ur where ur.user_id = (select auth.uid()) and ur.role = 'moderator')
 );
 
