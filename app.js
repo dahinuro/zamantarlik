@@ -29,7 +29,7 @@ const db=(window.supabase&&window.supabase.createClient&&CLOUD_CFG.url&&CLOUD_CF
   : null;
 const PENDING_PASSWORD_KEY="zamantarlik_pending_password_setup";
 const PUBLIC_LOBBY_ID="11111111-1111-4111-8111-111111111111";
-let authUser=null, chatChannel=null, chatLoading=false, chatLoaded=false, dmThreads=[],dmLoaded=false,dmLoading=false,currentDmRoom=null,currentDmTitle="";
+let authUser=null, chatChannel=null, chatLoading=false, chatLoaded=false, dmThreads=[],dmLoaded=false,dmLoading=false,currentDmRoom=null,currentDmTitle="",profileCache=null;
 const directChannels=new Map();
 function newId(){return crypto.randomUUID?crypto.randomUUID():"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==="x"?r:(r&3|8)).toString(16)})}
 function cloudReady(){return !!db}
@@ -41,11 +41,13 @@ async function pullCloudData(){
   db.from("memories").select("id,title,body,memory_date,visibility,created_at").eq("owner_id",uid).order("memory_date",{ascending:false}),
   db.from("special_dates").select("id,title,note,event_date,visibility,created_at").eq("owner_id",uid).order("event_date",{ascending:true}),
   db.from("dreams").select("id,title,note,target_date,visibility,created_at").eq("owner_id",uid).order("created_at",{ascending:false}),
-  db.from("future_letter_index").select("id,title,open_at,created_at").eq("owner_id",uid).order("created_at",{ascending:false}).limit(1)
+  db.from("future_letter_index").select("id,title,open_at,created_at").eq("owner_id",uid).order("created_at",{ascending:false}).limit(1),
+  db.from("profiles").select("username,display_name,bio,visibility").eq("id",uid).maybeSingle()
  ]);
  const err=results.find(r=>r.error);
  if(err)throw err.error;
- const [m,d,g,l]=results;
+ const [m,d,g,l,p]=results;
+ profileCache=p.data||{username:"",display_name:"Zamantarlık üyesi",bio:"",visibility:"members"};
  const hasLocal=S.memories.length||S.dates.length||S.dreams.length||S.letter;
  if(!m.data.length&&!d.data.length&&!g.data.length&&!l.data.length&&hasLocal){
    await pushLocalToCloud();
@@ -171,7 +173,7 @@ async function refreshAdminLink(){
  }catch(error){console.warn("Yönetim bağlantısı doğrulanamadı:",error.message)}
 }
 function updateAccountUI(){
- const member=publicUser(),userName=authUser?.user_metadata?.display_name||authUser?.email?.split("@")[0]||"Üye";
+ const member=publicUser(),userName=profileCache?.display_name||authUser?.user_metadata?.display_name||authUser?.email?.split("@")[0]||"Üye";
  $("#previewIdentityLabel").innerHTML='<span class="live-dot"></span> '+(member?"ÜYE ALANI":authUser?"MİSAFİR ALANI":"YEREL ÖNİZLEME");
  $("#guestDisplayName").textContent=member?userName:"Misafir";
  $("#guestAvatar").textContent=(member?userName:"M").slice(0,1).toLocaleUpperCase("tr-TR");
@@ -265,6 +267,12 @@ function dmThreadList(){
  if(!dmThreads.length)return '<div class="empty-panel">Henüz özel sohbetin yok. Bir üye ara ve ilk mesajını gönder.</div>';
  return dmThreads.map(x=>'<button class="dm-thread" data-direct-room="'+esc(x.roomId)+'" data-direct-title="'+esc(x.title)+'"><span class="dm-avatar">'+esc((x.title||"Ü").slice(0,1).toLocaleUpperCase("tr-TR"))+'</span><span><strong>'+esc(x.title)+'</strong><small>'+(x.username?"@"+esc(x.username):"Özel sohbet")+'</small></span><b>→</b></button>').join("");
 }
+function profileView(){
+ if(!publicUser())return '<section class="preview-panel">'+locked("Profil ayarları","Görünen adını ve profil görünürlüğünü yönetmek için kalıcı üyelik oluştur.")+'</section>';
+ const p=profileCache||{};
+ return '<section class="preview-panel"><div class="preview-toolbar"><h2>Profil bilgilerin</h2><span class="record-badge">SANA AİT</span></div><p class="panel-subtitle">Profilin, içeriklerinin gizliliğinden ayrı yönetilir. Profilini üyelere açman anılarını otomatik olarak yayımlamaz.</p><form id="profileForm" class="entry-form"><div class="form-grid"><div class="form-field full"><label>GÖRÜNEN AD</label><input name="display_name" maxlength="60" minlength="1" value="'+esc(p.display_name||"")+'" required></div><div class="form-field full"><label>KULLANICI ADI</label><input name="username" maxlength="24" minlength="3" pattern="[a-z0-9_]{3,24}" value="'+esc(p.username||"")+'" placeholder="ornek_kullanici"><small class="field-help">3–24 karakter; küçük harf, rakam ve alt çizgi. Kullanıcı adına göre diğer üyeler seni bulabilir.</small></div><div class="form-field full"><label>KISA TANITIM</label><textarea name="bio" maxlength="280" placeholder="Kendinden kısaca bahset…">'+esc(p.bio||"")+'</textarea></div><div class="form-field full"><label>PROFİLİNİ KİMLER GÖREBİLİR?</label><select name="visibility"><option value="private" '+(p.visibility==="private"?"selected":"")+'>Yalnızca ben</option><option value="members" '+((p.visibility||"members")==="members"?"selected":"")+'>Üyeler</option><option value="public" '+(p.visibility==="public"?"selected":"")+'>Herkes</option></select></div></div><div class="form-actions"><span class="form-hint">Profil görünürlüğü, anıların için seçtiğin paylaşım ayarlarını değiştirmez.</span><button type="submit" class="small-button dark">Profili kaydet</button></div></form></section>'+
+ '<section class="preview-panel"><h3>Gizlilik nasıl çalışır?</h3><p class="panel-subtitle">Profilini gizli tutarsan üye aramasında görünmezsin. Üyelere açarsan yalnızca kalıcı üyeler profilini bulabilir. Herkese açarsan ziyaretçiler de profil bilgilerini görebilir. Anıların, tarihlerinin ve mektuplarının görünürlüğü yine kendi ayarlarına bağlıdır.</p></section>';
+}
 function memberChatSection(){
  if(!publicUser())return '<section class="preview-panel"><h3>Üyeler arası özel mesajlar</h3><p class="panel-subtitle">Ücretsiz üyelik oluşturarak diğer üyeleri bulabilir ve bire bir özel sohbet başlatabilirsin.</p><button class="button button-primary button-small" data-open="register">Ücretsiz hesap oluştur ↗</button></section>';
  return '<section class="preview-panel"><div class="preview-toolbar"><h2>Özel mesajların</h2><span class="record-badge">ÜYELERE ÖZEL</span></div><p class="panel-subtitle">Görünen ad veya kullanıcı adıyla bir üye ara. Aramada yalnızca profilini üyelere veya herkese açık yapmış kişiler çıkar.</p><form id="memberSearchForm" class="member-search"><input name="query" minlength="2" maxlength="50" placeholder="Örn. deniz veya @deniz" required><button class="button button-primary button-small">Üye ara</button></form><div id="memberSearchResults" class="member-search-results"></div><div class="dm-list-heading">SON SOHBETLER</div><div id="directThreads">'+dmThreadList()+'</div></section>'+
@@ -326,8 +334,9 @@ function guestChat(){
 return '<section class="preview-panel"><div class="preview-toolbar"><h2>Açık Salon</h2><span class="record-badge">MİSAFİR ERİŞİMİ</span></div><p class="panel-subtitle">Ziyaretçilerin misafir hesabıyla katılabildiği genel sohbet alanı.</p><div class="chat-messages" id="publicChatMessages">'+publicChatMessagesHtml()+'</div><form class="chat-compose" id="chatPreviewForm"><input name="message" maxlength="240" placeholder="Sohbete bir selam bırak…" required><button class="button button-primary button-small">Gönder</button></form><div class="community-access-note">'+(db?"Canlı salon: mesajlar açık odaya iletilir. Kişisel mesajlar bu alanda gösterilmez.":"Bu ekran yerel önizlemedir. Supabase bağlantısı tamamlandığında mesajlar ziyaretçilere canlı iletilir.")+'</div></section>'+
  memberChatSection();
 }
-function render(v){view=v;nav();let names={overview:["Hoş geldin, misafir.","Bugün saklamak istediğin küçük bir an var mı?"],memories:["Anı defterim","Küçük anlar, büyük hatıralar."],dates:["Özel günlerim","Senin için anlamı olan tarihler."],dreams:["Hayallerim","Yarın için kendine bir yer aç."],letters:["Geleceğe mektup","Bugünkü senden yarına bir selam."],community:["Topluluk","Birlikte paylaşmak isteyenler için."],chat:["Sohbet","Yeni dostluklar için güvenli bir alan."]};$("#previewTitle").textContent=names[v][0];$("#previewSubtitle").textContent=names[v][1];let h="";
+function render(v){view=v;nav();let names={profile:["Profilim","Görünen adını ve profil görünürlüğünü yönet."],overview:["Hoş geldin, misafir.","Bugün saklamak istediğin küçük bir an var mı?"],memories:["Anı defterim","Küçük anlar, büyük hatıralar."],dates:["Özel günlerim","Senin için anlamı olan tarihler."],dreams:["Hayallerim","Yarın için kendine bir yer aç."],letters:["Geleceğe mektup","Bugünkü senden yarına bir selam."],community:["Topluluk","Birlikte paylaşmak isteyenler için."],chat:["Sohbet","Yeni dostluklar için güvenli bir alan."]};$("#previewTitle").textContent=names[v][0];$("#previewSubtitle").textContent=names[v][1];let h="";
 if(v==="overview")h=overview();
+if(v==="profile")h=profileView();
 if(v==="memories")h=bar("Anı defterim",S.memories.length+(publicUser()?" anı":"/3 anı"))+((!publicUser()&&S.memories.length>=3)?'<div class="guest-limit-banner"><div><strong>Misafir anı sınırına ulaştın.</strong><p>Daha fazla anı için ücretsiz hesabını oluştur.</p></div><button data-open="register">Üyeliğe geç ↗</button></div>':'<div class="preview-toolbar"><span></span><button class="preview-add" data-action="memory">+ Anı ekle</button></div>')+list(S.memories,"ANI","İlk anın için yer hazır","Bir fotoğrafın arkasındaki hikâyeyi ya da aklında kalan bir günü yaz.");
 if(v==="dates")h=bar("Özel günlerim",S.dates.length+(publicUser()?" tarih":"/2 tarih"))+'<div class="preview-toolbar"><span></span><button class="preview-add" data-action="date">+ Tarih ekle</button></div>'+list([...S.dates].sort((a,b)=>a.date.localeCompare(b.date)),"TAKVİM","Takviminde henüz özel gün yok","Senin için anlamı olan bir tarihi ekle.");
 if(v==="dreams")h=bar("Hayallerim",S.dreams.length+(publicUser()?" hedef":"/1 hedef"))+'<div class="preview-toolbar"><span></span><button class="preview-add" data-action="dream">+ Hayal yaz</button></div>'+list(S.dreams,"HEDEF","Bir hayale yer aç","Bir gün yapmak, görmek veya başarmak istediğin şeyi yaz.");
@@ -397,7 +406,18 @@ document.addEventListener("click",e=>{const dm=e.target.closest("[data-open-memb
   if(save()){render("letters");toast("Mektup silindi.")}
  })().catch(err=>{console.error(err);toast("Mektup silinemedi: "+err.message)});
 }});
-$("#previewContent").addEventListener("submit",async e=>{e.preventDefault();let f=e.target,d=new FormData(f);if(f.id==="memberSearchForm"){
+$("#previewContent").addEventListener("submit",async e=>{e.preventDefault();let f=e.target,d=new FormData(f);if(f.id==="profileForm"){
+ if(!db||!publicUser())return toast("Profil ayarları için giriş yapmalısın.");
+ const username=String(d.get("username")||"").trim().toLowerCase();
+ const display_name=String(d.get("display_name")||"").trim();
+ const bio=String(d.get("bio")||"").trim();
+ const visibility=String(d.get("visibility")||"members");
+ if(username&&!/^[a-z0-9_]{3,24}$/.test(username))return toast("Kullanıcı adı 3–24 karakter olmalı; küçük harf, rakam ve alt çizgi kullan.");
+ const result=await db.from("profiles").update({username:username||null,display_name,bio,visibility,updated_at:new Date().toISOString()}).eq("id",authUser.id);
+ if(result.error){toast(result.error.message.includes("duplicate")?"Bu kullanıcı adı alınmış.":result.error.message);return}
+ profileCache={username,display_name,bio,visibility};updateAccountUI();render("profile");toast("Profil ayarların kaydedildi.");return;
+ }
+ if(f.id==="memberSearchForm"){
  const query=String(d.get("query")||"").trim().replace(/^@/,"");
  if(query.length<2)return toast("En az iki karakter yaz.");
  const box=$("#memberSearchResults");if(box)box.innerHTML='<div class="empty-panel">Üyeler aranıyor…</div>';
