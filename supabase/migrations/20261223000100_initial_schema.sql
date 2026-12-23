@@ -296,10 +296,13 @@ begin
   where m.sender_id = new.sender_id
     and m.created_at > now() - interval '10 seconds';
 
-  if recent_count >= case
-    when coalesce((select auth.jwt() ->> 'is_anonymous'), 'false') = 'true' then 3
-    else 4
-  end then
+  if coalesce((select auth.jwt() ->> 'is_anonymous'), 'false') = 'true' then
+    message_limit := 3;
+  else
+    message_limit := 4;
+  end if;
+
+  if recent_count >= message_limit then
     raise exception 'Çok hızlı mesaj gönderiyorsun. Biraz bekleyip yeniden dene.';
   end if;
 
