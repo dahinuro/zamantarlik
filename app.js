@@ -312,6 +312,10 @@ if(v==="chat"){
   chatLoading=true;
   refreshPublicChat().then(()=>{subscribePublicChat();if(view==="chat")$("#previewContent").innerHTML=guestChat()}).catch(err=>{console.error(err);toast("Açık salon mesajları yüklenemedi.")}).finally(()=>{chatLoading=false});
  }
+ if(db&&publicUser()&&!dmLoaded&&!dmLoading){
+  dmLoading=true;
+  refreshDirectThreads().then(()=>{const list=$("#directThreads");if(view==="chat"&&list)list.innerHTML=dmThreadList()}).catch(err=>{console.error(err);toast("Özel sohbet listesi yüklenemedi.")}).finally(()=>{dmLoading=false});
+ }
 }
 $("#previewContent").innerHTML=h}
 function openEntry(k){let key=cfg[k][6];if(!publicUser()&&S[key].length>=({memories:3,dates:2,dreams:1}[key])){toast("Misafir kullanım sınırına ulaştın. Kalıcı hesabınla daha fazlasını biriktirebilirsin.");modalOpen("register");return}let f=form(k);if(view==="overview")$("#previewContent").insertAdjacentHTML("afterbegin",f);else $("#previewContent").innerHTML=f+$("#previewContent").innerHTML;$("#entryForm input")?.focus()}
