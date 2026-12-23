@@ -487,7 +487,7 @@ $("#authForm").addEventListener("submit",async e=>{
   if(mode==="register"&&authUser?.is_anonymous){
     await pushLocalToCloud();
     localStorage.setItem(PENDING_PASSWORD_KEY,"1");
-    const {data,error}=await db.auth.updateUser({email});
+    const {data,error}=await db.auth.updateUser({email},{emailRedirectTo:location.origin+location.pathname});
     if(error){localStorage.removeItem(PENDING_PASSWORD_KEY);throw error}
     authUser=data.user;
     if(!authUser?.is_anonymous){
