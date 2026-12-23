@@ -181,6 +181,8 @@ function updateAccountUI(){
  $("#guestLimitBanner").hidden=member;
  $("#previewUpgradeButton").hidden=member;
  $("#previewSignOut").hidden=!member;
+ $("#sidebarUpgrade").hidden=member;
+ $("#sidebarPrivacyText").innerHTML=member?"<strong>Alan sana ait.</strong><br>Özel anıların hesabında korunur.":"<strong>Alan sana ait.</strong><br>Misafir kayıtların geçici alanında tutulur.";
 }
 function nav(){ $$( ".preview-nav-item").forEach(b=>b.classList.toggle("active",b.dataset.view===view));$("#navMemoryCount").textContent=publicUser()?String(S.memories.length):S.memories.length+"/3";$("#navDateCount").textContent=publicUser()?String(S.dates.length):S.dates.length+"/2";$("#navDreamCount").textContent=publicUser()?String(S.dreams.length):S.dreams.length+"/1"}
 function record(x,tag){const kind=tag==="ANI"?"memory":(tag==="TAKVİM"||tag==="TARİH")?"date":(tag==="HEDEF"||tag==="HAYAL")?"dream":"";const remove=kind&&x.id?`<button class="record-delete" data-delete-content data-content-kind="${kind}" data-content-id="${esc(x.id)}" aria-label="Kaydı sil">×</button>`:"";return `<article class="preview-record"><i class="record-dot"></i><div class="record-content"><strong>${esc(x.title)}</strong>${x.text?`<p>${esc(x.text)}</p>`:""}<div class="record-meta"><span>${esc(date(x.date||x.openDate)||"Az önce")}</span><span>${esc(V[x.visibility]||V.private)}</span></div></div><span class="record-badge">${tag}</span>${remove}</article>`}
