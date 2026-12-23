@@ -215,10 +215,8 @@ $("#authForm").addEventListener("submit",async e=>{
     if(error){localStorage.removeItem(PENDING_PASSWORD_KEY);throw error}
     authUser=data.user;
     if(!authUser?.is_anonymous){
-      const passResult=await db.auth.updateUser({password});
-      if(passResult.error)throw passResult.error;
-      localStorage.removeItem(PENDING_PASSWORD_KEY);
-      await pullCloudData();modalClose();toast("Misafir alanın kalıcı hesabına dönüştü.");render(view);
+      await pullCloudData();modalClose();modalOpen("set-password");
+      toast("E-posta eklendi. Şimdi hesabının şifresini belirle.");
     }else{
       modalClose();toast("Doğrulama e-postası gönderildi. Bağlantıya tıklayıp geri döndüğünde şifreni tamamla.");
     }
