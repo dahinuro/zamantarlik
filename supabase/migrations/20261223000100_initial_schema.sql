@@ -358,7 +358,7 @@ with check (id = (select auth.uid()));
 drop policy if exists "users can read own role assignments" on public.user_roles;
 create policy "users can read own role assignments"
 on public.user_roles for select to authenticated
-using (user_id = (select auth.uid()) or (select private.can_moderate()));
+using (user_id = (select auth.uid()) or (select private.is_admin()));
 
 -- Memories: owner can do everything; other viewers only see explicitly allowed rows.
 drop policy if exists "memories visible by chosen audience" on public.memories;
