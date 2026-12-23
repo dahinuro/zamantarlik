@@ -182,6 +182,7 @@ function updateAccountUI(){
  $("#guestLimitBanner").hidden=member;
  $("#previewUpgradeButton").hidden=member;
  $("#previewSignOut").hidden=!member;
+ $("#previewGuestMode").hidden=!member;
  $("#sidebarUpgrade").hidden=member;
  $("#sidebarPrivacyText").innerHTML=member?"<strong>Alan sana ait.</strong><br>Özel anıların hesabında korunur.":db&&authUser?"<strong>Geçici hesabın etkin.</strong><br>Kayıtların Supabase'e eşitlenir; kalıcı üyeliğe çevirebilirsin.":"<strong>Alan sana ait.</strong><br>Yerel önizleme kayıtları bu tarayıcıda tutulur.";
  const bannerText=$("#guestLimitBanner")?.querySelector("p");
@@ -400,6 +401,25 @@ $("#previewSignOut").addEventListener("click",async()=>{
  if(chatChannel&&db){await db.removeChannel(chatChannel);chatChannel=null}
  for(const ch of directChannels.values()){if(db)await db.removeChannel(ch)}
  directChannels.clear();home();toast("Hesabından güvenli çıkış yaptın.");
+});
+$("#previewGuestMode").addEventListener("click",async()=>{
+ if(!db){toast("Misafir hesabı için bağlantı kurulması gerekiyor.");return}
+ const confirmed=confirm("Kalıcı hesabından çıkıp yeni bir misafir oturumu açılacak. Kalıcı hesabındaki kayıtların silinmeyecek; daha sonra e-posta ve şifrenle tekrar giriş yapabilirsin. Devam edilsin mi?");
+ if(!confirmed)return;
+ const signOut=await db.auth.signOut({scope:"local"});
+ if(signOut.error){toast(signOut.error.message);return}
+ authUser=null;switchStorage(null,false);
+ const guest=await db.auth.signInAnonymously();
+ if(guest.error){toast("Misafir oturumu açılamadı: "+guest.error.message);home();return}
+ authUser=guest.data.user;switchStorage(authUser,false);
+ try{
+  await pullCloudData();await refreshAdminLink();
+  currentDmRoom=null;currentDmTitle="";dmThreads=[];dmLoaded=false;chatLoaded=false;chatDemoMessages=[];
+  if(chatChannel){await db.removeChannel(chatChannel);chatChannel=null}
+  for(const ch of directChannels.values())await db.removeChannel(ch);
+  directChannels.clear();updateAccountUI();render("overview");
+  toast("Misafir oturumun açıldı. Kalıcı hesabın güvende.");
+ }catch(err){console.error(err);toast(err.message||"Misafir hesabı yüklenemedi.")}
 });
 $("#previewNav").addEventListener("click",e=>{let b=e.target.closest("[data-view]");if(b)render(b.dataset.view)});
 document.addEventListener("click",e=>{const dm=e.target.closest("[data-open-member]");if(dm){openDirectChat(dm.dataset.openMember,dm.dataset.memberName).catch(err=>{console.error(err);toast(err.message||"Sohbet açılamadı.")});return}const thread=e.target.closest("[data-direct-room]");if(thread){openDirectChat(null,thread.dataset.directTitle,thread.dataset.directRoom).catch(err=>toast(err.message));return}let o=e.target.closest("[data-open]");if(o){e.preventDefault();modalOpen(o.dataset.open);return}let a=e.target.closest("[data-action]");if(a){if(a.dataset.action==="letter")render("letters");else openEntry(a.dataset.action)}if(e.target.closest("[data-cancel]"))render(view);const removeContent=e.target.closest("[data-delete-content]");
