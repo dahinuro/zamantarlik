@@ -8,6 +8,6 @@
  * Until both values are filled in, the site stays in local demo mode.
  */
 window.ZAMANTARLIK_CONFIG = Object.freeze({
-  url: "",
+  url: "https://zmyntqkllshcuovsxwtd.supabase.co",
   publishableKey: ""
 });
