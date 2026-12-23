@@ -267,6 +267,7 @@ function dmThreadList(){
  if(!dmThreads.length)return '<div class="empty-panel">Henüz özel sohbetin yok. Bir üye ara ve ilk mesajını gönder.</div>';
  return dmThreads.map(x=>'<button class="dm-thread" data-direct-room="'+esc(x.roomId)+'" data-direct-title="'+esc(x.title)+'"><span class="dm-avatar">'+esc((x.title||"Ü").slice(0,1).toLocaleUpperCase("tr-TR"))+'</span><span><strong>'+esc(x.title)+'</strong><small>'+(x.username?"@"+esc(x.username):"Özel sohbet")+'</small></span><b>→</b></button>').join("");
 }
+function locked(title,description){return '<div class="locked-panel"><span>♧</span><h3>'+esc(title)+' üyelikle açılacak</h3><p>'+esc(description)+'</p><button class="button button-primary button-small" data-open="register">Ücretsiz üyelik oluştur ↗</button></div>'}
 function profileView(){
  if(!publicUser())return '<section class="preview-panel">'+locked("Profil ayarları","Görünen adını ve profil görünürlüğünü yönetmek için kalıcı üyelik oluştur.")+'</section>';
  const p=profileCache||{};
