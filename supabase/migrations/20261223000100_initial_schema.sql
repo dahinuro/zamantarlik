@@ -84,6 +84,20 @@ create table if not exists public.future_letters (
 );
 create index if not exists future_letters_owner_open_idx on public.future_letters(owner_id, open_at);
 
+-- Capsule metadata is visible to its owner; letter body remains in future_letters
+-- and is not readable until its opening timestamp.
+create table if not exists public.future_letter_index (
+  id uuid primary key,
+  owner_id uuid not null references auth.users(id) on delete cascade,
+  title text not null check (char_length(title) between 1 and 120),
+  open_at timestamptz not null,
+  created_at timestamptz not null default now(),
+  constraint future_letter_index_open_after_creation check (open_at > created_at)
+);
+create index if not exists future_letter_index_owner_idx on public.future_letter_index(owner_id, open_at);
+
+
+
 -- Explicit grants for items shared with selected people.
 create table if not exists public.content_shares (
   id uuid primary key default gen_random_uuid(),
@@ -318,6 +332,7 @@ alter table public.memories enable row level security;
 alter table public.special_dates enable row level security;
 alter table public.dreams enable row level security;
 alter table public.future_letters enable row level security;
+alter table public.future_letter_index enable row level security;
 alter table public.content_shares enable row level security;
 alter table public.community_posts enable row level security;
 alter table public.chat_rooms enable row level security;
@@ -407,10 +422,34 @@ with check (owner_id = (select auth.uid()));
 
 -- Future letters are strictly private until an explicit future-letter delivery design exists.
 drop policy if exists "future letters are private to owner" on public.future_letters;
-create policy "future letters are private to owner"
-on public.future_letters for all to authenticated
-using (owner_id = (select auth.uid()))
-with check (owner_id = (select auth.uid()));
+drop policy if exists "future letter bodies open only after due date" on public.future_letters;
+create policy "future letter bodies open only after due date"
+on public.future_letters for select to authenticated
+using (owner_id = (select auth.uid()) and open_at <= now());
+drop policy if exists "owners create future letter bodies" on public.future_letters;
+create policy "owners create future letter bodies" on public.future_letters for insert to authenticated
+with check (owner_id = (select auth.uid()) and open_at > now());
+drop policy if exists "owners edit unopened future letter bodies" on public.future_letters;
+create policy "owners edit unopened future letter bodies" on public.future_letters for update to authenticated
+using (owner_id = (select auth.uid()) and open_at > now())
+with check (owner_id = (select auth.uid()) and open_at > now());
+drop policy if exists "owners delete future letter bodies" on public.future_letters;
+create policy "owners delete future letter bodies" on public.future_letters for delete to authenticated
+using (owner_id = (select auth.uid()));
+
+drop policy if exists "owners read future letter index" on public.future_letter_index;
+create policy "owners read future letter index" on public.future_letter_index for select to authenticated
+using (owner_id = (select auth.uid()));
+drop policy if exists "owners create future letter index" on public.future_letter_index;
+create policy "owners create future letter index" on public.future_letter_index for insert to authenticated
+with check (owner_id = (select auth.uid()) and open_at > now());
+drop policy if exists "owners update future letter index" on public.future_letter_index;
+create policy "owners update future letter index" on public.future_letter_index for update to authenticated
+using (owner_id = (select auth.uid()) and open_at > now())
+with check (owner_id = (select auth.uid()) and open_at > now());
+drop policy if exists "owners delete future letter index" on public.future_letter_index;
+create policy "owners delete future letter index" on public.future_letter_index for delete to authenticated
+using (owner_id = (select auth.uid()));
 
 -- Explicit sharing grants.
 drop policy if exists "share grants visible to owner or recipient" on public.content_shares;
@@ -650,7 +689,7 @@ grant select on public.user_roles to authenticated;
 grant select on public.memories, public.special_dates, public.dreams to anon, authenticated;
 grant insert, update, delete on public.memories, public.special_dates, public.dreams to authenticated;
 
-grant select, insert, update, delete on public.future_letters to authenticated;
+grant select, insert, update, delete on public.future_letters, public.future_letter_index to authenticated;
 grant select, insert, delete on public.content_shares to authenticated;
 
 grant select on public.community_posts to anon, authenticated;
