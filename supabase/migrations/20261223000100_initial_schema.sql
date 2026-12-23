@@ -177,7 +177,7 @@ as $$
   );
 $$;
 
-grant execute on function private.is_admin() to authenticated;
+grant execute on function private.is_admin() to anon, authenticated;
 grant execute on function private.is_room_member(uuid) to anon, authenticated;
 
 -- Automatically create a safe, private profile for every new auth identity.
