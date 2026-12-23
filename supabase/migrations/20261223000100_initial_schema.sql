@@ -188,6 +188,7 @@ create table if not exists public.chat_messages (
   edited_at timestamptz,
   deleted_at timestamptz
 );
+alter table public.chat_messages add column if not exists sender_display_name text not null default 'Misafir';
 create index if not exists chat_messages_room_date_idx on public.chat_messages(room_id, created_at desc);
 
 create table if not exists public.content_reports (
@@ -354,7 +355,7 @@ using (
   or (visibility = 'members' and (select auth.uid()) is not null and coalesce((select auth.jwt() ->> 'is_anonymous'), 'false') = 'false')
   or (visibility = 'selected' and exists (
     select 1 from public.content_shares s
-    where s.content_type = 'memory' and s.content_id = memories.id and s.owner_id = memories.owner_id and s.grantee_id = (select auth.uid())
+    where s.content_type = 'memory' and s.content_id = memories.id and s.owner_id = memories.owner_id and s.grantee_id = (select auth.uid()) and coalesce((select auth.jwt() ->> 'is_anonymous'), 'false') = 'false'
   ))
 );
 drop policy if exists "owners create memories" on public.memories;
@@ -377,7 +378,7 @@ using (
   or (visibility = 'members' and (select auth.uid()) is not null and coalesce((select auth.jwt() ->> 'is_anonymous'), 'false') = 'false')
   or (visibility = 'selected' and exists (
     select 1 from public.content_shares s
-    where s.content_type = 'special_date' and s.content_id = special_dates.id and s.owner_id = special_dates.owner_id and s.grantee_id = (select auth.uid())
+    where s.content_type = 'special_date' and s.content_id = special_dates.id and s.owner_id = special_dates.owner_id and s.grantee_id = (select auth.uid()) and coalesce((select auth.jwt() ->> 'is_anonymous'), 'false') = 'false'
   ))
 );
 drop policy if exists "owners manage special dates" on public.special_dates;
@@ -396,7 +397,7 @@ using (
   or (visibility = 'members' and (select auth.uid()) is not null and coalesce((select auth.jwt() ->> 'is_anonymous'), 'false') = 'false')
   or (visibility = 'selected' and exists (
     select 1 from public.content_shares s
-    where s.content_type = 'dream' and s.content_id = dreams.id and s.owner_id = dreams.owner_id and s.grantee_id = (select auth.uid())
+    where s.content_type = 'dream' and s.content_id = dreams.id and s.owner_id = dreams.owner_id and s.grantee_id = (select auth.uid()) and coalesce((select auth.jwt() ->> 'is_anonymous'), 'false') = 'false'
   ))
 );
 drop policy if exists "owners manage dreams" on public.dreams;
@@ -568,6 +569,7 @@ on conflict (id) do nothing;
 -- Realtime publication: subscribe to message inserts/updates in the public lobby.
 do $$ begin
   alter publication supabase_realtime add table public.chat_messages;
+  alter publication supabase_realtime add table public.community_posts;
 exception when duplicate_object then null;
 when undefined_object then null;
 end $$;
