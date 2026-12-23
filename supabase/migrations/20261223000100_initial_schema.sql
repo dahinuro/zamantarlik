@@ -561,6 +561,27 @@ create policy "users delete own private media"
 on storage.objects for delete to authenticated
 using (bucket_id = 'zamantarlik-media' and (storage.foldername(name))[1] = (select auth.uid())::text);
 
+-- Explicit Data API grants. RLS remains the authorization boundary.
+grant select on public.profiles to anon, authenticated;
+grant update on public.profiles to authenticated;
+grant select on public.user_roles to authenticated;
+
+grant select on public.memories, public.special_dates, public.dreams to anon, authenticated;
+grant insert, update, delete on public.memories, public.special_dates, public.dreams to authenticated;
+
+grant select, insert, update, delete on public.future_letters to authenticated;
+grant select, insert, delete on public.content_shares to authenticated;
+
+grant select on public.community_posts to anon, authenticated;
+grant insert, update, delete on public.community_posts to authenticated;
+
+grant select on public.chat_rooms to anon, authenticated;
+grant select, insert, delete on public.chat_room_members to authenticated;
+grant select on public.chat_messages to anon, authenticated;
+grant insert, update, delete on public.chat_messages to authenticated;
+
+grant insert, select, update on public.content_reports to authenticated;
+
 -- A public lobby for visitor/guest conversation. Guests authenticate anonymously before posting.
 insert into public.chat_rooms (id, room_type, title)
 values ('11111111-1111-4111-8111-111111111111', 'public', 'Açık Salon')
