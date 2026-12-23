@@ -1,13 +1,13 @@
 (()=> {
-const K="zamantarlik_guest_preview_v1",L={memories:3,dates:2,dreams:1},V={private:"Yalnızca ben",selected:"Seçtiklerim",members:"Sadece üyeler",public:"Herkese açık"};
+const K="zamantarlik_guest_preview_v1",L={memories:1,dates:1,dreams:1},V={private:"Yalnızca ben",selected:"Seçtiklerim",members:"Sadece üyeler",public:"Herkese açık"};
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 let storageKey=K;
 function readState(key){
- try{const x=JSON.parse(localStorage.getItem(key)||"null");if(x)return {memories:(x.memories||[]).slice(0,3),dates:(x.dates||[]).slice(0,2),dreams:(x.dreams||[]).slice(0,1),letter:x.letter||null}}catch(e){}
+ try{const x=JSON.parse(localStorage.getItem(key)||"null");if(x)return {memories:x.memories||[],dates:x.dates||[],dreams:x.dreams||[],letter:x.letter||null}}catch(e){}
  return {memories:[],dates:[],dreams:[],letter:null};
 }
 let S=readState(K),view="overview",mode="register",timer;
-function switchStorage(user,preserveBaseGuest=false){
+function guestCreatedToday(key){const start=new Date();start.setHours(0,0,0,0);return (S[key]||[]).filter(x=>x.createdAt&&new Date(x.createdAt)>=start).length}\nfunction switchStorage(user,preserveBaseGuest=false){
  const next=user?K+":"+user.id:K;
  if(next===storageKey)return;
  const hasScoped=localStorage.getItem(next)!==null;
@@ -184,7 +184,7 @@ function updateAccountUI(){
  $("#sidebarUpgrade").hidden=member;
  $("#sidebarPrivacyText").innerHTML=member?"<strong>Alan sana ait.</strong><br>Özel anıların hesabında korunur.":db&&authUser?"<strong>Geçici hesabın etkin.</strong><br>Kayıtların Supabase'e eşitlenir; kalıcı üyeliğe çevirebilirsin.":"<strong>Alan sana ait.</strong><br>Yerel önizleme kayıtları bu tarayıcıda tutulur.";
  const bannerText=$("#guestLimitBanner")?.querySelector("p");
- if(bannerText)bannerText.textContent=db&&authUser?"3 anı, 2 özel gün ve 1 hayal ekleyebilirsin. Kayıtların Supabase hesabına eşitlenir.":"3 anı, 2 özel gün ve 1 hayal ekleyebilirsin. Yerel önizleme kayıtları bu tarayıcıda tutulur.";
+ if(bannerText)bannerText.textContent=db&&authUser?"Misafir olarak günde 1 anı, 1 özel gün ve 1 hayal ekleyebilirsin. Kayıtların buluta eşitlenir.":"Misafir olarak günde 1 anı, 1 özel gün ve 1 hayal ekleyebilirsin. Kayıtların bu tarayıcıda tutulur.";
  const footer=$("#previewFooterNote");
  if(footer)footer.textContent=db&&authUser?"Misafir oturumun Supabase'e bağlı. Kayıtlar bulut veritabanına eşitlenir; bazı özellikler geliştirme aşamasındadır.":"Bu ekran yerel ürün önizlemesidir. Gerçek hesap ve çevrimiçi eşitleme için bağlantı kurulmalıdır.";
 }
@@ -369,7 +369,7 @@ if(v==="chat"){
  }
 }
 $("#previewContent").innerHTML=h}
-function openEntry(k){let key=cfg[k][6];if(!publicUser()&&S[key].length>=({memories:3,dates:2,dreams:1}[key])){toast("Misafir kullanım sınırına ulaştın. Kalıcı hesabınla daha fazlasını biriktirebilirsin.");modalOpen("register");return}let f=form(k);if(view==="overview")$("#previewContent").insertAdjacentHTML("afterbegin",f);else $("#previewContent").innerHTML=f+$("#previewContent").innerHTML;$("#entryForm input")?.focus()}
+function openEntry(k){let key=cfg[k][6];if(!publicUser()&&guestCreatedToday(key)>=1){toast("Bugünkü misafir hakkını kullandın. Yarın yeniden ekleyebilirsin veya kalıcı üyeliğe geçebilirsin.");modalOpen("register");return}let f=form(k);if(view==="overview")$("#previewContent").insertAdjacentHTML("afterbegin",f);else $("#previewContent").innerHTML=f+$("#previewContent").innerHTML;$("#entryForm input")?.focus()}
 function modalOpen(m){
 mode=m;
 const privacy=m==="privacy", reg=m==="register", setpass=m==="set-password", upgrade=reg&&!!authUser?.is_anonymous;
@@ -454,7 +454,7 @@ $("#previewContent").addEventListener("submit",async e=>{e.preventDefault();let 
  catch(err){toast("Özel mesaj gönderilemedi: "+err.message)}
  return;
  }
- if(f.id==="entryForm"){let k=f.dataset.kind,key=cfg[k][6];if(!publicUser()&&S[key].length>=({memories:3,dates:2,dreams:1}[key]))return toast("Misafir hakkın doldu.");let title=String(d.get("title")||"").trim();if(!title)return;S[key].push({id:newId(),title,text:String(d.get("text")||"").trim(),date:String(d.get("date")||""),visibility:String(d.get("visibility")||"private")});const created=S[key][S[key].length-1];if(save()){try{await saveCloudItem(k,created);render(k==="memory"?"memories":k==="date"?"dates":"dreams");toast(db&&authUser?"Kaydın hesabına güvenle eklendi.":"Güzel bir iz bıraktın. Bu tarayıcıda saklandı.")}catch(err){console.error(err);if(publicUser())S[key]=S[key].filter(x=>x.id!==created.id);render(k==="memory"?"memories":k==="date"?"dates":"dreams");toast(publicUser()?"Buluta kaydedilemedi; kayıt geri alındı: "+err.message:"Bulut eşitlemesi başarısız; misafir kaydın bu tarayıcıda kaldı.")}}}
+ if(f.id==="entryForm"){let k=f.dataset.kind,key=cfg[k][6];if(!publicUser()&&guestCreatedToday(key)>=1)return toast("Bugünkü misafir hakkını kullandın. Yarın yeniden ekleyebilirsin.");let title=String(d.get("title")||"").trim();if(!title)return;S[key].push({id:newId(),title,text:String(d.get("text")||"").trim(),date:String(d.get("date")||""),visibility:String(d.get("visibility")||"private"),createdAt:new Date().toISOString()});const created=S[key][S[key].length-1];if(save()){try{await saveCloudItem(k,created);render(k==="memory"?"memories":k==="date"?"dates":"dreams");toast(db&&authUser?"Kaydın hesabına güvenle eklendi.":"Güzel bir iz bıraktın. Bu tarayıcıda saklandı.")}catch(err){console.error(err);if(publicUser())S[key]=S[key].filter(x=>x.id!==created.id);render(k==="memory"?"memories":k==="date"?"dates":"dreams");toast(publicUser()?"Buluta kaydedilemedi; kayıt geri alındı: "+err.message:"Bulut eşitlemesi başarısız; misafir kaydın bu tarayıcıda kaldı.")}}}
 if(f.id==="communityPostForm"){
  let title=String(d.get("title")||"").trim(),body=String(d.get("body")||"").trim(),consent=d.get("publicConsent")==="on";
  if(!title||!body||!consent)return toast("Yayımlamadan önce açık paylaşım onayını işaretle.");
