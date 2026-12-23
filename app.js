@@ -1,8 +1,24 @@
 (()=> {
 const K="zamantarlik_guest_preview_v1",L={memories:3,dates:2,dreams:1},V={private:"Yalnızca ben",selected:"Seçtiklerim",members:"Sadece üyeler",public:"Herkese açık"};
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
-let S={memories:[],dates:[],dreams:[],letter:null},view="overview",mode="register",timer;
-try{const x=JSON.parse(localStorage.getItem(K)||"null");if(x)S={memories:(x.memories||[]).slice(0,3),dates:(x.dates||[]).slice(0,2),dreams:(x.dreams||[]).slice(0,1),letter:x.letter||null}}catch(e){}
+let storageKey=K;
+function readState(key){
+ try{const x=JSON.parse(localStorage.getItem(key)||"null");if(x)return {memories:(x.memories||[]).slice(0,3),dates:(x.dates||[]).slice(0,2),dreams:(x.dreams||[]).slice(0,1),letter:x.letter||null}}catch(e){}
+ return {memories:[],dates:[],dreams:[],letter:null};
+}
+let S=readState(K),view="overview",mode="register",timer;
+function switchStorage(user,preserveBaseGuest=false){
+ const next=user?K+":"+user.id:K;
+ if(next===storageKey)return;
+ const hasScoped=localStorage.getItem(next)!==null;
+ if(!hasScoped&&preserveBaseGuest&&storageKey===K){
+   storageKey=next;
+   save();
+   return;
+ }
+ storageKey=next;
+ S=readState(next);
+}
 const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const date=x=>x?new Intl.DateTimeFormat("tr-TR",{day:"numeric",month:"long",year:"numeric"}).format(new Date(x+"T12:00:00")):"";
 const today=()=>new Date().toISOString().slice(0,10);
@@ -41,7 +57,7 @@ async function pullCloudData(){
   const meta=l.data[0], due=new Date(meta.open_at)<=new Date();
   let body="";
   if(due){const opened=await db.from("future_letters").select("body").eq("id",meta.id).maybeSingle();if(opened.error)throw opened.error;body=opened.data?.body||""}
-  S.letter={id:meta.id,title:meta.title,text:body,openDate:String(meta.open_at).slice(0,10),createdAt:meta.created_at,isLocked:!due};
+  S.letter={id:meta.id,title:meta.title,text:body,openDate:(()=>{const d=new Date(meta.open_at);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")})(),createdAt:meta.created_at,isLocked:!due};
  }else S.letter=null;
  save();
 }
@@ -53,7 +69,7 @@ async function pushLocalToCloud(){
  for(const x of S.dreams){x.id=x.id||newId();const {error}=await db.from("dreams").upsert({id:x.id,owner_id:uid,title:x.title,note:x.text||"",target_date:x.date||null,visibility:x.visibility||"private"},{onConflict:"id"});if(error)throw error}
  if(S.letter&&!S.letter.id){
   S.letter.id=newId();
-  const openAt=new Date(S.letter.openDate+"T23:59:00").toISOString();
+  const openAt=new Date(S.letter.openDate+"T00:00:00").toISOString();
   const indexResult=await db.from("future_letter_index").insert({id:S.letter.id,owner_id:uid,title:S.letter.title,open_at:openAt});
   if(indexResult.error)throw indexResult.error;
   const bodyResult=await db.from("future_letters").insert({id:S.letter.id,owner_id:uid,title:S.letter.title,body:S.letter.text,open_at:openAt});
@@ -68,7 +84,7 @@ async function saveCloudItem(kind,item){
  if(kind==="date"){table="special_dates";row={id:item.id,owner_id:authUser.id,title:item.title,note:item.text||"",event_date:item.date||today(),visibility:item.visibility||"private"}}
  if(kind==="dream"){table="dreams";row={id:item.id,owner_id:authUser.id,title:item.title,note:item.text||"",target_date:item.date||null,visibility:item.visibility||"private"}}
  if(kind==="letter"){
-  const openAt=new Date(item.openDate+"T23:59:00").toISOString();
+  const openAt=new Date(item.openDate+"T00:00:00").toISOString();
   const indexResult=await db.from("future_letter_index").insert({id:item.id,owner_id:authUser.id,title:item.title,open_at:openAt});
   if(indexResult.error)throw indexResult.error;
   const bodyResult=await db.from("future_letters").insert({id:item.id,owner_id:authUser.id,title:item.title,body:item.text,open_at:openAt});
@@ -89,6 +105,7 @@ async function ensureGuestSession(){
   if(result.error)throw result.error;
   authUser=result.data.user;
  }
+ switchStorage(authUser,!!authUser.is_anonymous);
  await pullCloudData();
 }
 async function initializeCloud(){
@@ -96,8 +113,10 @@ async function initializeCloud(){
  const {data,error}=await db.auth.getSession();
  if(error){console.warn("Zamantarlık oturum okunamadı:",error.message);return}
  authUser=data.session?.user||null;
+ switchStorage(authUser,!!authUser?.is_anonymous);
  db.auth.onAuthStateChange((event,session)=>{
    authUser=session?.user||null;
+   switchStorage(authUser,!!authUser?.is_anonymous);
    if(session?.user){
      setTimeout(async()=>{
        try{await pullCloudData();if(PENDING_PASSWORD_KEY&&localStorage.getItem(PENDING_PASSWORD_KEY)==="1"&&!authUser?.is_anonymous){modalOpen("set-password")}}
@@ -115,7 +134,7 @@ async function refreshPublicChat(){
  if(!db||!authUser)return;
  const {data,error}=await db.from("chat_messages").select("id,body,sender_id,sender_display_name,created_at").eq("room_id",PUBLIC_LOBBY_ID).is("deleted_at",null).order("created_at",{ascending:true}).limit(80);
  if(error)throw error;
- chatDemoMessages=data.map(x=>({id:x.id,name:x.sender_id===authUser.id?"Sen":(x.sender_display_name||"Misafir"),text:x.body,self:x.sender_id===authUser.id}));
+ chatDemoMessages=data.map(x=>({id:x.id,name:x.sender_id===authUser.id?"Sen":(x.sender_display_name||"Misafir"),text:x.body,self:x.sender_id===authUser.id}));chatLoaded=true;
 }
 function subscribePublicChat(){
  if(!db||!authUser||chatChannel)return;
@@ -131,7 +150,7 @@ async function sendChatMessage(body){
  if(error)throw error;
 }
 
-function save(){try{localStorage.setItem(K,JSON.stringify(S));return true}catch(e){toast("Tarayıcı depolaması dolu; kayıt saklanamadı.");return false}}
+function save(){try{localStorage.setItem(storageKey,JSON.stringify(S));return true}catch(e){toast("Tarayıcı depolaması dolu; kayıt saklanamadı.");return false}}
 function toast(s){let t=$("#toast");t.textContent=s;t.classList.add("show");clearTimeout(timer);timer=setTimeout(()=>t.classList.remove("show"),3000)}
 async function enter(){
  if(db){try{await ensureGuestSession()}catch(err){console.error(err);toast("Misafir hesabı başlatılamadı. Supabase ayarlarını ve anonim girişi kontrol et.");return}}
@@ -166,12 +185,12 @@ function letter(){
  }
  return '<form class="entry-form" id="letterForm"><h3>Gelecekteki kendine ne söylemek istersin?</h3><div class="form-field"><label>MEKTUP BAŞLIĞI</label><input name="title" maxlength="80" required placeholder="Sevgili gelecekteki ben…"></div><div class="form-grid"><div class="form-field"><label>AÇILMA TARİHİ</label><input name="openDate" type="date" min="'+tomorrow()+'" required></div><div class="form-field"><label>GİZLİLİK</label><input value="Yalnızca ben" disabled></div><div class="form-field full"><label>MEKTUBUN</label><textarea name="text" maxlength="3000" required placeholder="Bugün neler hissediyorsun? Gelecekteki kendine ne söylemek istersin?"></textarea></div></div><div class="form-actions"><span class="form-hint">Mektubun gövdesi açılma tarihine kadar sunucu tarafından gizli tutulur.</span><button class="small-button dark">Zaman kapsülünü oluştur</button></div></form>';
 }
-let communityPosts=[];
+let communityPosts=[],communityLoaded=false,communityLoading=false;
 async function refreshCommunityPosts(){
  if(!db)return;
  const {data,error}=await db.from("community_posts").select("id,title,body,created_at,author_id").order("created_at",{ascending:false}).limit(30);
  if(error)throw error;
- communityPosts=data||[];
+ communityPosts=data||[];communityLoaded=true;
 }
 function publicCommunity(){
  const posts=communityPosts.length?communityPosts.map(p=>'<article class="public-post"><div class="public-post-avatar">'+(p.author_id===authUser?.id?'S':'✳')+'</div><div class="public-post-content"><strong>'+(p.author_id===authUser?.id?'Sen':'Zamantarlık üyesi')+' <span>· '+esc(date(String(p.created_at).slice(0,10)))+'</span></strong><h3>'+esc(p.title)+'</h3><p>'+esc(p.body)+'</p><small>HERKESE AÇIK PAYLAŞIM</small></div></article>').join('')
@@ -193,8 +212,20 @@ if(v==="memories")h=bar("Anı defterim",S.memories.length+(publicUser()?" anı":
 if(v==="dates")h=bar("Özel günlerim",S.dates.length+(publicUser()?" tarih":"/2 tarih"))+'<div class="preview-toolbar"><span></span><button class="preview-add" data-action="date">+ Tarih ekle</button></div>'+list([...S.dates].sort((a,b)=>a.date.localeCompare(b.date)),"TAKVİM","Takviminde henüz özel gün yok","Senin için anlamı olan bir tarihi ekle.");
 if(v==="dreams")h=bar("Hayallerim",S.dreams.length+(publicUser()?" hedef":"/1 hedef"))+'<div class="preview-toolbar"><span></span><button class="preview-add" data-action="dream">+ Hayal yaz</button></div>'+list(S.dreams,"HEDEF","Bir hayale yer aç","Bir gün yapmak, görmek veya başarmak istediğin şeyi yaz.");
 if(v==="letters")h=bar("Geleceğe mektup","1 taslak hakkı")+letter();
-if(v==="community"){h=publicCommunity();if(db&&authUser)refreshCommunityPosts().then(()=>{if(view==="community")render("community")}).catch(err=>{console.error(err);toast("Topluluk gönderileri yüklenemedi.")})}
-if(v==="chat"){h=guestChat();if(db&&authUser){refreshPublicChat().then(()=>{subscribePublicChat();if(view==="chat")render("chat")}).catch(err=>{console.error(err);toast("Açık salon mesajları yüklenemedi.")})}}
+if(v==="community"){
+ h=publicCommunity();
+ if(db&&authUser&&!communityLoaded&&!communityLoading){
+  communityLoading=true;
+  refreshCommunityPosts().then(()=>{if(view==="community")$("#previewContent").innerHTML=publicCommunity()}).catch(err=>{console.error(err);toast("Topluluk gönderileri yüklenemedi.")}).finally(()=>{communityLoading=false});
+ }
+}
+if(v==="chat"){
+ h=guestChat();
+ if(db&&authUser&&!chatLoaded&&!chatLoading){
+  chatLoading=true;
+  refreshPublicChat().then(()=>{subscribePublicChat();if(view==="chat")$("#previewContent").innerHTML=guestChat()}).catch(err=>{console.error(err);toast("Açık salon mesajları yüklenemedi.")}).finally(()=>{chatLoading=false});
+ }
+}
 $("#previewContent").innerHTML=h}
 function openEntry(k){let key=cfg[k][6];if(!publicUser()&&S[key].length>=({memories:3,dates:2,dreams:1}[key])){toast("Misafir kullanım sınırına ulaştın. Kalıcı hesabınla daha fazlasını biriktirebilirsin.");modalOpen("register");return}let f=form(k);if(view==="overview")$("#previewContent").insertAdjacentHTML("afterbegin",f);else $("#previewContent").innerHTML=f+$("#previewContent").innerHTML;$("#entryForm input")?.focus()}
 function modalOpen(m){
@@ -221,7 +252,20 @@ function modalClose(){$("#modalBackdrop").hidden=true;document.body.style.overfl
 $("#startGuest").addEventListener("click",enter);$("#startGuest2").addEventListener("click",enter);$("#startGuest3").addEventListener("click",enter);
 $("#backHome").addEventListener("click",e=>{e.preventDefault();home()});$("#previewHome").addEventListener("click",home);
 $("#previewNav").addEventListener("click",e=>{let b=e.target.closest("[data-view]");if(b)render(b.dataset.view)});
-document.addEventListener("click",e=>{let o=e.target.closest("[data-open]");if(o){e.preventDefault();modalOpen(o.dataset.open);return}let a=e.target.closest("[data-action]");if(a){if(a.dataset.action==="letter")render("letters");else openEntry(a.dataset.action)}if(e.target.closest("[data-cancel]"))render(view);if(e.target.closest("[data-delete-letter]")&&confirm("Mektup taslağını silmek istiyor musun?")){S.letter=null;if(save()){render("letters");toast("Mektup taslağı silindi.")}}});
+document.addEventListener("click",e=>{let o=e.target.closest("[data-open]");if(o){e.preventDefault();modalOpen(o.dataset.open);return}let a=e.target.closest("[data-action]");if(a){if(a.dataset.action==="letter")render("letters");else openEntry(a.dataset.action)}if(e.target.closest("[data-cancel]"))render(view);if(e.target.closest("[data-delete-letter]")&&confirm("Mektubu silmek istiyor musun?")){
+ (async()=>{
+  const id=S.letter?.id;
+  if(db&&authUser&&id){
+   const [body,index]=await Promise.all([
+    db.from("future_letters").delete().eq("id",id),
+    db.from("future_letter_index").delete().eq("id",id)
+   ]);
+   if(body.error||index.error){toast((body.error||index.error).message||"Mektup silinemedi.");return}
+  }
+  S.letter=null;
+  if(save()){render("letters");toast("Mektup silindi.")}
+ })().catch(err=>{console.error(err);toast("Mektup silinemedi: "+err.message)});
+}});
 $("#previewContent").addEventListener("submit",async e=>{e.preventDefault();let f=e.target,d=new FormData(f);if(f.id==="entryForm"){let k=f.dataset.kind,key=cfg[k][6];if(!publicUser()&&S[key].length>=({memories:3,dates:2,dreams:1}[key]))return toast("Misafir hakkın doldu.");let title=String(d.get("title")||"").trim();if(!title)return;S[key].push({id:newId(),title,text:String(d.get("text")||"").trim(),date:String(d.get("date")||""),visibility:String(d.get("visibility")||"private")});if(save()){try{await saveCloudItem(k,S[key][S[key].length-1]);render(k==="memory"?"memories":k==="date"?"dates":"dreams");toast(db&&authUser?"Anın güvenli hesabına kaydedildi.":"Güzel bir iz bıraktın. Bu tarayıcıda saklandı.")}catch(err){console.error(err);render(k==="memory"?"memories":k==="date"?"dates":"dreams");toast("Tarayıcıya kaydedildi ancak bulut eşitlemesi başarısız: "+err.message)}}}
 if(f.id==="communityPostForm"){
  let title=String(d.get("title")||"").trim(),body=String(d.get("body")||"").trim(),consent=d.get("publicConsent")==="on";
@@ -229,7 +273,7 @@ if(f.id==="communityPostForm"){
  if(db&&authUser){
   const {error}=await db.from("community_posts").insert({author_id:authUser.id,title,body});
   if(error){console.error(error);return toast("Gönderi yayımlanamadı: "+error.message)}
-  await refreshCommunityPosts();render("community");toast("Gönderin herkese açık olarak yayımlandı.");
+  await refreshCommunityPosts();$("#previewContent").innerHTML=publicCommunity();toast("Gönderin herkese açık olarak yayımlandı.");
  }else{
   communityPosts.unshift({id:newId(),title,body,created_at:new Date().toISOString(),author_id:null});
   render("community");toast("Bu yerel önizlemedir; gerçek yayın için Supabase bağlantısı gerekir.");
