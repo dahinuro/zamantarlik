@@ -3,52 +3,48 @@
 **Zaman geçer, anılar kalır.**  
 Dününü sakla. Bugününü yaşa. Yarınına bir iz bırak.
 
-Zamantarlık, kişisel anı arşivi, geleceğe mektup ve isteğe bağlı paylaşım özelliklerini bir araya getiren bağımsız bir dijital yaşam alanıdır. Tarih odaklı başka projelerden bağımsız bir markadır.
+Zamantarlık; kişisel anı arşivi, geleceğe mektup ve sahibinin seçimine bağlı paylaşım özelliklerini bir araya getiren bağımsız bir dijital yaşam alanıdır. Tarih odaklı diğer projelerden ayrı bir markadır.
 
-## Bu sürüm
+## Şu anki uygulama
 
-Bu depo şu anda tasarım ve ön yüz prototipini içerir.
+- Duyarlı tanıtım ve karşılama sayfası
+- Misafir çalışma alanı
+- Supabase yapılandırıldığında anonim misafir oturumu
+- E-posta/şifre ile kayıt ve giriş akışı
+- Misafir hesabını e-posta kimliğine dönüştürme akışı
+- Anı, özel tarih, hayal ve geleceğe mektup taslağı
+- İçerik görünürlüğü seçenekleri: yalnızca ben, seçtiklerim, üyeler, herkes
+- Herkese açık topluluk gönderileri için açık yayın onayı
+- Herkese açık sohbet salonu arayüzü ve Realtime bağlantısı
+- Kişisel içerik tabloları, roller, şikâyet kayıtları ve özel medya deposu için SQL/RLS migration'ı
 
-- Herkese açık tanıtım ve özellik sayfası
-- Misafir önizleme alanı
-- Misafir için yerel deneme sınırları: 3 anı, 2 özel gün, 1 hayal ve 1 gelecek mektubu taslağı
-- Anı, tarih ve hayal oluşturma formları
-- Geleceğe mektup taslağı
-- Her içerik için görünürlük seçimi: yalnızca ben, seçtiklerim, üyeler, herkes
-- Ziyaretçilere açık topluluk görünümü
-- Açık salon sohbet arayüzü (şu anda yalnızca yerel etkileşimli önizleme)
-- Mobil uyumlu tasarım
+## Dosya yapısı
 
-## Dosyalar
+- `index.html` — karşılama sayfası ve uygulama kabuğu
+- `styles.css` — görsel sistem ve mobil düzen
+- `app.js` — ön yüz, misafir ve Supabase istemcisi akışları
+- `supabase-config.js` — Project URL ve publishable key için tarayıcı yapılandırması
+- `supabase/migrations/20261223000100_initial_schema.sql` — veri modeli, RLS kuralları, medya deposu ve sohbet odası
+- `supabase/SETUP.md` — Supabase kurulum adımları
+- `events.json` — eski prototipten kalan dosya; yeni uygulama tarafından kullanılmıyor
 
-- `index.html` — karşılama sayfası, özellikler ve misafir alanı iskeleti
-- `styles.css` — görsel tasarım ve responsive düzen
-- `app.js` — misafir önizlemesi ve tarayıcı içi etkileşimler
-- `events.json` — önceki prototipten kalan dosya; yeni ana sayfa tarafından kullanılmıyor
+## Supabase bağlantısı
 
-## Önemli sınırlar
+Henüz bir Supabase projesinin URL/key bilgileri bu depoya girilmedi. Bu nedenle gerçek kimlik doğrulama, bulut kayıtları ve canlı sohbet ancak `supabase-config.js` yapılandırılıp SQL migration çalıştırıldıktan sonra açılır. Adımlar için [supabase/SETUP.md](supabase/SETUP.md) dosyasını izleyin.
 
-Bu sürüm henüz üretime hazır bir sosyal ağ değildir.
+Yalnızca tarayıcıda kullanılmak üzere tasarlanmış publishable key kullanılmalıdır. `service_role` veya secret key kesinlikle tarayıcıya ya da GitHub deposuna konulmamalıdır.
 
-- Gerçek kayıt, giriş, e-posta doğrulama ve şifre sıfırlama bağlı değildir.
-- Misafir kayıtları yalnızca kullanıcının tarayıcısında `localStorage` içinde tutulur; başka cihazlara eşitlenmez ve tarayıcı verileri silinirse kaybolabilir.
-- Üyeler arası gerçek zamanlı mesajlaşma henüz bağlı değildir.
-- Dosya yükleme, sunucu yedeklemesi ve hesaplar arası misafir verisi aktarımı henüz uygulanmadı.
-- Görünürlük seçimi şu an prototip verisidir. Gerçek yayınlama öncesinde veritabanı seviyesinde erişim politikalarıyla korunmalıdır.
-- Geleceğe mektup tarih kilidi ve otomatik teslim mekanizması henüz etkin değildir.
+## Henüz tamamlanmayan üretim işleri
 
-## Sonraki teknik aşama
+Bu depo henüz üretime hazır, tam kapsamlı bir sosyal ağ değildir.
 
-Önerilen altyapı: Supabase Auth, PostgreSQL, Storage ve Realtime.
+- Yönetim paneli arayüzü ve yöneticiye ilk rol ataması
+- Özel mesajlar, grup sohbetleri, arkadaşlık/izin yönetimi
+- Gerçek zamanlı moderasyon arayüzü ve şikâyet kuyruğu
+- Profil ve medya yükleme ekranları
+- Misafir/üyelik ekranlarında hesap silme, veri dışa aktarma ve şifre sıfırlama
+- Geleceğe mektup için veritabanı seviyesinde zaman kilidi ve güvenli açılma akışı
+- Gerçek medya dosyaları için kullanıcı arayüzü ve imzalı paylaşım bağlantıları
+- Canlıya çıkmadan önce CAPTCHA, e-posta gönderim sağlayıcısı, rate limit ve güvenlik testleri
 
-Üretim sürümünden önce:
-1. Kimlik doğrulama ve e-posta doğrulama
-2. Kullanıcı profilleri ve rol/izin modeli
-3. Her içerik türü için sunucu tarafında gizlilik politikaları (RLS)
-4. Fotoğraf, video ve ses dosyaları için özel depolama politikaları
-5. Misafir hesabından kalıcı hesaba güvenli veri aktarımı
-6. Açık salon, özel mesaj ve grup sohbetleri için moderasyon, engelleme, şikâyet ve hız sınırları
-7. Yedekleme, silme/dışa aktarma ve gizlilik süreçleri
-8. Geleceğe mektup için güvenilir zaman kilidi ve teslim sistemi
-
-**Gizlilik ilkesi:** Bir içeriğin herkese açık olması, yalnızca sahibinin bunu açıkça seçmesiyle mümkün olmalıdır. Üyelik, içerikleri otomatik olarak yayımlamaz.
+**Gizlilik ilkesi:** Üyelik, içerikleri otomatik olarak yayımlamaz. Her içerik sahibi tarafından açıkça paylaşılmadıkça özel kalmalıdır.
