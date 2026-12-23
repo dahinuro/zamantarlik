@@ -6,7 +6,7 @@ function readState(key){
  try{const x=JSON.parse(localStorage.getItem(key)||"null");if(x)return {memories:x.memories||[],dates:x.dates||[],dreams:x.dreams||[],letter:x.letter||null}}catch(e){}
  return {memories:[],dates:[],dreams:[],letter:null};
 }
-let S=readState(K),view="overview",mode="register",timer;
+let S=readState(K),view="overview",mode="register",timer,pendingEntryKind=null;
 function guestCreatedToday(key){const start=new Date();start.setHours(0,0,0,0);return (S[key]||[]).filter(x=>x.createdAt&&new Date(x.createdAt)>=start).length}
 function switchStorage(user,preserveBaseGuest=false){
  const next=user?K+":"+user.id:K;
@@ -371,24 +371,29 @@ if(v==="chat"){
  }
 }
 $("#previewContent").innerHTML=h}
-function openEntry(k){let key=cfg[k][6];if(!publicUser()&&guestCreatedToday(key)>=1){toast("Bugünkü misafir hakkını kullandın. Yarın yeniden ekleyebilirsin veya kalıcı üyeliğe geçebilirsin.");modalOpen("register");return}let f=form(k);if(view==="overview")$("#previewContent").insertAdjacentHTML("afterbegin",f);else $("#previewContent").innerHTML=f+$("#previewContent").innerHTML;$("#entryForm input")?.focus()}
+function guestHasName(){const n=String(profileCache?.display_name||authUser?.user_metadata?.display_name||"").trim();return !!n&&!["misafir","zamantarlık üyesi","zamantarlık kullanıcısı"].includes(n.toLocaleLowerCase("tr-TR"))}
+function openEntry(k){let key=cfg[k][6];if(!publicUser()&&guestCreatedToday(key)>=1){toast("Bugünkü misafir hakkını kullandın. Yarın yeniden ekleyebilirsin veya kalıcı üyeliğe geçebilirsin.");modalOpen("register");return}if(authUser?.is_anonymous&&!guestHasName()){pendingEntryKind=k;modalOpen("guest-name");return}let f=form(k);if(view==="overview")$("#previewContent").insertAdjacentHTML("afterbegin",f);else $("#previewContent").innerHTML=f+$("#previewContent").innerHTML;$("#entryForm input")?.focus()}
 function modalOpen(m){
 mode=m;
-const privacy=m==="privacy", reg=m==="register", setpass=m==="set-password", upgrade=reg&&!!authUser?.is_anonymous;
-$("#modalEyebrow").textContent=privacy?"GİZLİLİK YAKLAŞIMIMIZ":setpass?"HESAP GÜVENLİĞİ":reg?"KENDİ ZAMAN KÖŞEN":"YENİDEN HOŞ GELDİN";
-$("#modalTitle").textContent=privacy?"Anıların senin kontrolünde.":setpass?"Şifreni belirle.":upgrade?"Misafir alanını kalıcı hesaba dönüştür.":reg?"Kendi alanını oluştur.":"Zaman köşene dön.";
-$("#modalDescription").textContent=privacy?"Yeni içerikler varsayılan olarak özel tutulur. Her anı için görünürlüğü ayrı ayrı seçebilir; herkese açık, yalnızca üyeler, seçtiğin kişiler veya sadece kendin için ayarlayabilirsin. Gizli içerikler herkese açık alanlarda gösterilmez.":setpass?"E-posta adresini doğruladın. Şifreni belirleyerek hesabını tamamla.":upgrade?"Misafir anıların aynı hesapta kalır. E-posta adresini ekle; doğrulamadan sonra şifreni belirle.":reg?"Anılarını biriktirmek için sana ait bir hesap aç.":"Sakladığın anılar seni bekliyor.";
+const privacy=m==="privacy", reg=m==="register", setpass=m==="set-password", guestName=m==="guest-name", upgrade=reg&&!!authUser?.is_anonymous;
+$("#modalEyebrow").textContent=guestName?"MİSAFİR PROFİLİ":privacy?"GİZLİLİK YAKLAŞIMIMIZ":setpass?"HESAP GÜVENLİĞİ":reg?"KENDİ ZAMAN KÖŞEN":"YENİDEN HOŞ GELDİN";
+$("#modalTitle").textContent=guestName?"Sana nasıl hitap edelim?":privacy?"Anıların senin kontrolünde.":setpass?"Şifreni belirle.":upgrade?"Misafir alanını kalıcı hesaba dönüştür.":reg?"Kendi alanını oluştur.":"Zaman köşene dön.";
+$("#modalDescription").textContent=guestName?"Yazılarını isminle saklayalım. Yalnızca ismini yazman yeterli; e-posta veya kullanıcı adı istemiyoruz.":privacy?"Yeni içerikler varsayılan olarak özel tutulur. Her anı için görünürlüğü ayrı ayrı seçebilir; herkese açık, yalnızca üyeler, seçtiğin kişiler veya sadece kendin için ayarlayabilirsin. Gizli içerikler herkese açık alanlarda gösterilmez.":setpass?"E-posta adresini doğruladın. Şifreni belirleyerek hesabını tamamla.":upgrade?"Misafir anıların aynı hesapta kalır. E-posta adresini ekle; doğrulamadan sonra şifreni belirle.":reg?"Anılarını biriktirmek için sana ait bir hesap aç.":"Sakladığın anılar seni bekliyor.";
 $("#authForm").hidden=privacy;
-$("#modalSwitch").hidden=privacy||setpass||upgrade;
-$("#modalDisclaimer").textContent=privacy?"Gizlilik ve erişim kuralları veritabanı politikalarıyla korunacak.":!db?"Supabase bağlantısı henüz yapılandırılmadı. Bu ekranda gönderdiğin bilgiler işlenmez.":upgrade?"Mevcut misafir hesabın korunur. E-posta doğrulaması açıksa doğrulama bağlantısından sonra geri dönüp şifreni tamamlamalısın.":setpass?"Şifren Supabase Auth üzerinden güvenli biçimde belirlenir.":"E-posta doğrulaması Supabase tarafından yönetilir.";
-$("#nameField").hidden=!reg||upgrade;
-$("#emailField").hidden=privacy||setpass;
-$("#passwordField").hidden=privacy||upgrade;
-$("#authEmail").required=!privacy&&!setpass;
-$("#authPassword").required=!privacy&&!upgrade;
+$("#modalSwitch").hidden=privacy||setpass||upgrade||guestName;
+$("#modalDisclaimer").textContent=guestName?"İsmin yalnızca bu misafir profilinde görünen ad olarak kullanılacak.":privacy?"Gizlilik ve erişim kuralları veritabanı politikalarıyla korunacak.":!db?"Supabase bağlantısı henüz yapılandırılmadı. Bu ekranda gönderdiğin bilgiler işlenmez.":upgrade?"Mevcut misafir hesabın korunur. E-posta doğrulaması açıksa doğrulama bağlantısından sonra geri dönüp şifreni tamamlamalısın.":setpass?"Şifren Supabase Auth üzerinden güvenli biçimde belirlenir.":"E-posta doğrulaması Supabase tarafından yönetilir.";
+$("#nameField").hidden=(!reg&&!guestName)||upgrade;
+$("#nameField").childNodes[0].textContent=guestName?"İsmin":"Adın veya kullanıcı adın";
+$("#authDisplayName").value=guestName?(profileCache?.display_name||""):"";
+$("#authDisplayName").required=guestName||(reg&&!upgrade);
+$("#authDisplayName").placeholder=guestName?"Örn. Nuri":"Nasıl hitap edelim?";
+$("#emailField").hidden=privacy||setpass||guestName;
+$("#passwordField").hidden=privacy||upgrade||guestName;
+$("#authEmail").required=!privacy&&!setpass&&!guestName;
+$("#authPassword").required=!privacy&&!upgrade&&!guestName;
 $("#authPassword").autocomplete=setpass?"new-password":reg?"new-password":"current-password";
 $("#authPassword").placeholder=setpass?"Yeni şifren":"En az 8 karakter";
-$("#authSubmit").textContent=setpass?"Şifreyi kaydet":upgrade?"Doğrulama e-postası gönder":reg?"Hesap oluştur":"Giriş yap";
+$("#authSubmit").textContent=guestName?"Devam et":setpass?"Şifreyi kaydet":upgrade?"Doğrulama e-postası gönder":reg?"Hesap oluştur":"Giriş yap";
 $("#modalBackdrop").hidden=false;
 document.body.style.overflow="hidden";
 }
@@ -495,6 +500,18 @@ $("#authForm").addEventListener("submit",async e=>{
  const email=$("#authEmail").value.trim(),password=$("#authPassword").value,displayName=$("#authDisplayName").value.trim();
  const button=$("#authSubmit");button.disabled=true;button.textContent="İşleniyor…";
  try{
+  if(mode==="guest-name"){
+    if(!displayName)return toast("Lütfen ismini yaz.");
+    if(db&&authUser){
+      const {error}=await db.from("profiles").update({display_name:displayName,updated_at:new Date().toISOString()}).eq("id",authUser.id);
+      if(error)throw error;
+      const {error:metaError}=await db.auth.updateUser({data:{display_name:displayName}});
+      if(metaError)throw metaError;
+      authUser=(await db.auth.getUser()).data.user||authUser;
+    }
+    profileCache={...(profileCache||{}),display_name:displayName};
+    modalClose();updateAccountUI();const next=pendingEntryKind;pendingEntryKind=null;if(next)openEntry(next);return;
+  }
   if(mode==="set-password"){
     const {error}=await db.auth.updateUser({password});
     if(error)throw error;
