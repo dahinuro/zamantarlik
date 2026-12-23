@@ -475,9 +475,14 @@ $("#authForm").addEventListener("submit",async e=>{
   if(mode==="set-password"){
     const {error}=await db.auth.updateUser({password});
     if(error)throw error;
+    const {data:refreshData,error:refreshError}=await db.auth.refreshSession();
+    if(refreshError)throw refreshError;
+    authUser=refreshData.session?.user||null;
+    if(!authUser||authUser.is_anonymous)throw new Error("Hesap doğrulandı ancak oturum yenilenemedi. Sayfayı yenileyip tekrar kontrol et.");
+    switchStorage(authUser,false);
     localStorage.removeItem(PENDING_PASSWORD_KEY);
-    const {data}=await db.auth.getUser();authUser=data.user;
-    modalClose();toast("Hesabın hazır. Anıların aynı hesapta kaldı.");render(view);return;
+    await pullCloudData();
+    modalClose();updateAccountUI();toast("Hesabın kalıcı üyeliğe dönüştü. Anıların aynı hesapta kaldı.");render(view);return;
   }
   if(mode==="login"){
     const {data,error}=await db.auth.signInWithPassword({email,password});
