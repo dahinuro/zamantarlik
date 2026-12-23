@@ -551,7 +551,7 @@ returns uuid
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   created_post_id uuid;
 begin
@@ -574,7 +574,7 @@ begin
 
   return created_post_id;
 end;
-$;
+$$;
 revoke all on function public.publish_community_post(text, text, boolean) from public;
 grant execute on function public.publish_community_post(text, text, boolean) to authenticated;
 
