@@ -21,7 +21,7 @@ function switchStorage(user,preserveBaseGuest=false){
 }
 const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const date=x=>x?new Intl.DateTimeFormat("tr-TR",{day:"numeric",month:"long",year:"numeric"}).format(new Date(x+"T12:00:00")):"";
-const today=()=>new Date().toISOString().slice(0,10);
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 const tomorrow=()=>{const d=new Date();d.setDate(d.getDate()+1);return d.toISOString().slice(0,10)};
 const CLOUD_CFG=window.ZAMANTARLIK_CONFIG||{};
 const db=(window.supabase&&window.supabase.createClient&&CLOUD_CFG.url&&CLOUD_CFG.publishableKey)
@@ -29,7 +29,7 @@ const db=(window.supabase&&window.supabase.createClient&&CLOUD_CFG.url&&CLOUD_CF
   : null;
 const PENDING_PASSWORD_KEY="zamantarlik_pending_password_setup";
 const PUBLIC_LOBBY_ID="11111111-1111-4111-8111-111111111111";
-let authUser=null, chatChannel=null, chatLoading=false;
+let authUser=null, chatChannel=null, chatLoading=false, chatLoaded=false;
 function newId(){return crypto.randomUUID?crypto.randomUUID():"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==="x"?r:(r&3|8)).toString(16)})}
 function cloudReady(){return !!db}
 function publicUser(){return !!authUser&&!authUser.is_anonymous}
@@ -119,14 +119,14 @@ async function initializeCloud(){
    switchStorage(authUser,!!authUser?.is_anonymous);
    if(session?.user){
      setTimeout(async()=>{
-       try{await pullCloudData();if(PENDING_PASSWORD_KEY&&localStorage.getItem(PENDING_PASSWORD_KEY)==="1"&&!authUser?.is_anonymous){modalOpen("set-password")}}
+       try{await pullCloudData();await refreshAdminLink();if(PENDING_PASSWORD_KEY&&localStorage.getItem(PENDING_PASSWORD_KEY)==="1"&&!authUser?.is_anonymous){modalOpen("set-password")}}
        catch(err){console.error(err);toast("Hesap verileri yüklenemedi. Bağlantını kontrol et.")}
        if(!$("#appPreview").hidden){updateAccountUI();render(view);}
      },0);
    }
  });
  if(authUser){
-   try{await pullCloudData();if(localStorage.getItem(PENDING_PASSWORD_KEY)==="1"&&!authUser.is_anonymous)modalOpen("set-password")}
+   try{await pullCloudData();await refreshAdminLink();if(localStorage.getItem(PENDING_PASSWORD_KEY)==="1"&&!authUser.is_anonymous)modalOpen("set-password")}
    catch(err){console.error(err)}
  }
 }
@@ -154,9 +154,20 @@ function save(){try{localStorage.setItem(storageKey,JSON.stringify(S));return tr
 function toast(s){let t=$("#toast");t.textContent=s;t.classList.add("show");clearTimeout(timer);timer=setTimeout(()=>t.classList.remove("show"),3000)}
 async function enter(){
  if(db){try{await ensureGuestSession()}catch(err){console.error(err);toast("Misafir hesabı başlatılamadı. Supabase ayarlarını ve anonim girişi kontrol et.");return}}
- $("#siteShell").hidden=true;$("#appPreview").hidden=false;$("#previewDate").textContent=new Intl.DateTimeFormat("tr-TR",{day:"numeric",month:"long"}).format(new Date());updateAccountUI();render("overview");scrollTo(0,0);
+ $("#siteShell").hidden=true;$("#appPreview").hidden=false;$("#previewDate").textContent=new Intl.DateTimeFormat("tr-TR",{day:"numeric",month:"long"}).format(new Date());updateAccountUI();await refreshAdminLink();render("overview");scrollTo(0,0);
 }
 function home(){$("#appPreview").hidden=true;$("#siteShell").hidden=false;scrollTo(0,0)}
+async function refreshAdminLink(){
+ const link=$("#adminPanelLink");
+ if(!link)return;
+ link.hidden=true;
+ if(!db||!authUser||authUser.is_anonymous)return;
+ try{
+  const {data,error}=await db.from("user_roles").select("role").eq("user_id",authUser.id);
+  if(error)throw error;
+  link.hidden=!data.some(x=>x.role==="admin"||x.role==="moderator");
+ }catch(error){console.warn("Yönetim bağlantısı doğrulanamadı:",error.message)}
+}
 function updateAccountUI(){
  const member=publicUser(),userName=authUser?.user_metadata?.display_name||authUser?.email?.split("@")[0]||"Üye";
  $("#previewIdentityLabel").innerHTML='<span class="live-dot"></span> '+(member?"ÜYE ALANI":authUser?"MİSAFİR ALANI":"YEREL ÖNİZLEME");
@@ -278,7 +289,7 @@ if(f.id==="communityPostForm"){
   communityPosts.unshift({id:newId(),title,body,created_at:new Date().toISOString(),author_id:null});
   render("community");toast("Bu yerel önizlemedir; gerçek yayın için Supabase bağlantısı gerekir.");
  }
- }if(f.id==="chatPreviewForm"){let message=String(d.get("message")||"").trim();if(message){if(db&&authUser){try{await sendChatMessage(message);$("#previewContent").querySelector("#chatPreviewForm input").value="";toast("Mesajın açık salona gönderildi.")}catch(err){console.error(err);toast("Mesaj gönderilemedi: "+(err.message||"bağlantı hatası"))}}else{chatDemoMessages.push({name:"Misafir",text:message,self:true});render("chat");toast("Mesajın yalnızca bu önizlemede gösterildi; canlı sohbet henüz bağlı değil.")}}}if(f.id==="letterForm"){let openDate=String(d.get("openDate")||"");if(!openDate||openDate<=today())return toast("Yarından sonraki bir tarih seç.");S.letter={id:newId(),title:String(d.get("title")||"").trim(),text:String(d.get("text")||"").trim(),openDate,isLocked:openDate>today()};if(save()){try{await saveCloudItem("letter",S.letter);render("letters");toast(db&&authUser?"Mektubun özel hesabına kaydedildi. Tarih kilidi henüz etkin değil.":"Mektup taslağın saklandı. Otomatik açılma etkin değil.")}catch(err){console.error(err);render("letters");toast("Taslak tarayıcıda saklandı fakat buluta eşitlenemedi: "+err.message)}}}});
+ }if(f.id==="chatPreviewForm"){let message=String(d.get("message")||"").trim();if(message){if(db&&authUser){try{await sendChatMessage(message);await refreshPublicChat();$("#previewContent").innerHTML=guestChat();toast("Mesajın açık salona gönderildi.")}catch(err){console.error(err);toast("Mesaj gönderilemedi: "+(err.message||"bağlantı hatası"))}}else{chatDemoMessages.push({name:"Misafir",text:message,self:true});render("chat");toast("Mesajın yalnızca bu önizlemede gösterildi; canlı sohbet henüz bağlı değil.")}}}if(f.id==="letterForm"){let openDate=String(d.get("openDate")||"");if(!openDate||openDate<=today())return toast("Yarından sonraki bir tarih seç.");S.letter={id:newId(),title:String(d.get("title")||"").trim(),text:String(d.get("text")||"").trim(),openDate,isLocked:openDate>today()};if(save()){try{await saveCloudItem("letter",S.letter);render("letters");toast(db&&authUser?"Mektubun özel hesabına kaydedildi. Tarih kilidi henüz etkin değil.":"Mektup taslağın saklandı. Otomatik açılma etkin değil.")}catch(err){console.error(err);render("letters");toast("Taslak tarayıcıda saklandı fakat buluta eşitlenemedi: "+err.message)}}}});
 $("#modalClose").addEventListener("click",modalClose);$("#modalBackdrop").addEventListener("click",e=>{if(e.target.id==="modalBackdrop")modalClose()});$("#modalSwitch").addEventListener("click",()=>modalOpen(mode==="register"?"login":"register"));
 $("#authForm").addEventListener("submit",async e=>{
  e.preventDefault();
@@ -296,7 +307,7 @@ $("#authForm").addEventListener("submit",async e=>{
   if(mode==="login"){
     const {data,error}=await db.auth.signInWithPassword({email,password});
     if(error)throw error;
-    authUser=data.user;await pullCloudData();modalClose();enter();toast("Yeniden hoş geldin.");return;
+    authUser=data.user;switchStorage(authUser,false);await pullCloudData();modalClose();enter();toast("Yeniden hoş geldin.");return;
   }
   if(mode==="register"&&authUser?.is_anonymous){
     await pushLocalToCloud();
