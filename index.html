@@ -178,12 +178,12 @@
   <section class="app-preview" id="appPreview" hidden>
     <header class="preview-topbar">
       <a class="brand" href="#" id="backHome"><span class="brand-mark"><svg viewBox="0 0 48 48" fill="none"><path d="M15.5 8.5a11 11 0 1 1 16.9 9.3L27 23.2v8.3l-4.8 4.8v-13l6.2-6.2a6 6 0 1 0-8.5-8.5 6 6 0 0 0 0 8.5l-3.5 3.5a11 11 0 0 1-.9-12.1Z" fill="currentColor"/><circle cx="24.6" cy="40" r="3" fill="currentColor"/></svg></span><span class="brand-word">zaman<span>tarlık</span></span></a>
-      <div class="preview-label"><span class="live-dot"></span> MİSAFİR ÖNİZLEMESİ</div>
-      <div class="preview-actions"><button class="button button-quiet" id="previewHome">Siteye dön</button><button class="button button-primary button-small" data-open="register">Üyeliğe geç ↗</button></div>
+      <div class="preview-label" id="previewIdentityLabel"><span class="live-dot"></span> MİSAFİR ÖNİZLEMESİ</div>
+      <div class="preview-actions"><button class="button button-quiet" id="previewHome">Siteye dön</button><button class="button button-primary button-small" id="previewUpgradeButton" data-open="register">Üyeliğe geç ↗</button></div>
     </header>
     <div class="preview-layout">
       <aside class="preview-sidebar">
-        <div class="guest-profile"><div class="guest-avatar">M</div><div><strong>Misafir</strong><small>Geçici alanın</small></div></div>
+        <div class="guest-profile"><div class="guest-avatar" id="guestAvatar">M</div><div><strong id="guestDisplayName">Misafir</strong><small id="guestAccountType">Geçici alanın</small></div></div>
         <div class="sidebar-caption">ZAMAN KÖŞEM</div>
         <nav class="preview-nav" id="previewNav">
           <button class="preview-nav-item active" data-view="overview"><span>⌂</span> Genel bakış</button>
@@ -199,7 +199,7 @@
       </aside>
       <main class="preview-main">
         <div class="preview-main-head"><div><div class="eyebrow">KENDİ ZAMAN KÖŞEN</div><h1 id="previewTitle">Hoş geldin, misafir.</h1><p id="previewSubtitle">Bugün saklamak istediğin küçük bir an var mı?</p></div><div class="today-chip"><span>BUGÜN</span><strong id="previewDate"></strong></div></div>
-        <div class="guest-limit-banner"><span class="banner-icon">✦</span><div><strong>Misafir alanın hazır.</strong><p>3 anı, 2 özel gün ve 1 hayal ekleyebilirsin. Deneme içerikleri yalnızca bu tarayıcıda saklanır.</p></div><button data-open="register">Kalıcı hesabını oluştur ↗</button></div>
+        <div class="guest-limit-banner" id="guestLimitBanner"><span class="banner-icon">✦</span><div><strong>Misafir alanın hazır.</strong><p>3 anı, 2 özel gün ve 1 hayal ekleyebilirsin. Deneme içerikleri yalnızca bu tarayıcıda saklanır.</p></div><button data-open="register">Kalıcı hesabını oluştur ↗</button></div>
         <div id="previewContent"></div>
         <div class="preview-footer-note">Bu bir ürün önizlemesidir. Gerçek üyelik, çevrimiçi eşitleme ve mesajlaşma henüz etkin değil.</div>
       </main>
