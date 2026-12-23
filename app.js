@@ -155,15 +155,21 @@ $("#previewContent").innerHTML=h}
 function openEntry(k){let key=cfg[k][6];if(S[key].length>=({memories:3,dates:2,dreams:1}[key])){toast("Misafir kullanım sınırına ulaştın. Kalıcı hesabınla daha fazlasını biriktirebilirsin.");modalOpen("register");return}let f=form(k);if(view==="overview")$("#previewContent").insertAdjacentHTML("afterbegin",f);else $("#previewContent").innerHTML=f+$("#previewContent").innerHTML;$("#entryForm input")?.focus()}
 function modalOpen(m){
 mode=m;
-const privacy=m==="privacy", reg=m==="register";
-$("#modalEyebrow").textContent=privacy?"GİZLİLİK YAKLAŞIMIMIZ":reg?"KENDİ ZAMAN KÖŞEN":"YENİDEN HOŞ GELDİN";
-$("#modalTitle").textContent=privacy?"Anıların senin kontrolünde.":reg?"Kendi alanını oluştur.":"Zaman köşene dön.";
-$("#modalDescription").textContent=privacy?"Yeni içerikler varsayılan olarak özel tutulur. Her anı için görünürlüğü ayrı ayrı seçebilir; herkese açık, yalnızca üyeler, seçtiğin kişiler veya sadece kendin için ayarlayabilirsin. Gizli içerikler herkese açık alanlarda gösterilmez.":reg?"Anılarını biriktirmek için sana ait bir hesap aç.":"Sakladığın anılar seni bekliyor.";
+const privacy=m==="privacy", reg=m==="register", setpass=m==="set-password", upgrade=reg&&!!authUser?.is_anonymous;
+$("#modalEyebrow").textContent=privacy?"GİZLİLİK YAKLAŞIMIMIZ":setpass?"HESAP GÜVENLİĞİ":reg?"KENDİ ZAMAN KÖŞEN":"YENİDEN HOŞ GELDİN";
+$("#modalTitle").textContent=privacy?"Anıların senin kontrolünde.":setpass?"Şifreni belirle.":upgrade?"Misafir alanını kalıcı hesaba dönüştür.":reg?"Kendi alanını oluştur.":"Zaman köşene dön.";
+$("#modalDescription").textContent=privacy?"Yeni içerikler varsayılan olarak özel tutulur. Her anı için görünürlüğü ayrı ayrı seçebilir; herkese açık, yalnızca üyeler, seçtiğin kişiler veya sadece kendin için ayarlayabilirsin. Gizli içerikler herkese açık alanlarda gösterilmez.":setpass?"E-posta adresini doğruladın. Şifreni belirleyerek hesabını tamamla.":upgrade?"Misafir anıların aynı hesapta kalır. E-posta adresini ekle; doğrulamadan sonra şifreni belirle.":reg?"Anılarını biriktirmek için sana ait bir hesap aç.":"Sakladığın anılar seni bekliyor.";
 $("#authForm").hidden=privacy;
-$("#modalSwitch").hidden=privacy;
-$("#modalDisclaimer").textContent=privacy?"Gizlilik ve erişim kuralları gerçek hesap altyapısı bağlandığında sunucu tarafında da uygulanacak.": "Üyelik altyapısı henüz bağlanmadı. Bu ekran tasarım önizlemesidir; bilgiler gönderilmez veya saklanmaz.";
-$("#nameField").hidden=!reg;
-$("#authSubmit").textContent=reg?"Hesap oluştur":"Giriş yap";
+$("#modalSwitch").hidden=privacy||setpass||upgrade;
+$("#modalDisclaimer").textContent=privacy?"Gizlilik ve erişim kuralları veritabanı politikalarıyla korunacak.":!db?"Supabase bağlantısı henüz yapılandırılmadı. Bu ekranda gönderdiğin bilgiler işlenmez.":upgrade?"Mevcut misafir hesabın korunur. E-posta doğrulaması açıksa doğrulama bağlantısından sonra geri dönüp şifreni tamamlamalısın.":setpass?"Şifren Supabase Auth üzerinden güvenli biçimde belirlenir.":"E-posta doğrulaması Supabase tarafından yönetilir.";
+$("#nameField").hidden=!reg||upgrade;
+$("#emailField").hidden=privacy||setpass;
+$("#passwordField").hidden=privacy||upgrade;
+$("#authEmail").required=!privacy&&!setpass;
+$("#authPassword").required=!privacy&&!upgrade;
+$("#authPassword").autocomplete=setpass?"new-password":reg?"new-password":"current-password";
+$("#authPassword").placeholder=setpass?"Yeni şifren":"En az 8 karakter";
+$("#authSubmit").textContent=setpass?"Şifreyi kaydet":upgrade?"Doğrulama e-postası gönder":reg?"Hesap oluştur":"Giriş yap";
 $("#modalBackdrop").hidden=false;
 document.body.style.overflow="hidden";
 }
@@ -172,10 +178,51 @@ $("#startGuest").addEventListener("click",enter);$("#startGuest2").addEventListe
 $("#backHome").addEventListener("click",e=>{e.preventDefault();home()});$("#previewHome").addEventListener("click",home);
 $("#previewNav").addEventListener("click",e=>{let b=e.target.closest("[data-view]");if(b)render(b.dataset.view)});
 document.addEventListener("click",e=>{let o=e.target.closest("[data-open]");if(o){e.preventDefault();modalOpen(o.dataset.open);return}let a=e.target.closest("[data-action]");if(a){if(a.dataset.action==="letter")render("letters");else openEntry(a.dataset.action)}if(e.target.closest("[data-cancel]"))render(view);if(e.target.closest("[data-delete-letter]")&&confirm("Mektup taslağını silmek istiyor musun?")){S.letter=null;if(save()){render("letters");toast("Mektup taslağı silindi.")}}});
-$("#previewContent").addEventListener("submit",async e=>{e.preventDefault();let f=e.target,d=new FormData(f);if(f.id==="entryForm"){let k=f.dataset.kind,key=cfg[k][6];if(S[key].length>=({memories:3,dates:2,dreams:1}[key]))return toast("Misafir hakkın doldu.");let title=String(d.get("title")||"").trim();if(!title)return;S[key].push({title,text:String(d.get("text")||"").trim(),date:String(d.get("date")||""),visibility:String(d.get("visibility")||"private")});if(save()){try{await saveCloudItem(k,S[key][S[key].length-1]);render(k==="memory"?"memories":k==="date"?"dates":"dreams");toast(db&&authUser?"Anın güvenli hesabına kaydedildi.":"Güzel bir iz bıraktın. Bu tarayıcıda saklandı.")}catch(err){console.error(err);render(k==="memory"?"memories":k==="date"?"dates":"dreams");toast("Tarayıcıya kaydedildi ancak bulut eşitlemesi başarısız: "+err.message)}}}
+$("#previewContent").addEventListener("submit",async e=>{e.preventDefault();let f=e.target,d=new FormData(f);if(f.id==="entryForm"){let k=f.dataset.kind,key=cfg[k][6];if(S[key].length>=({memories:3,dates:2,dreams:1}[key]))return toast("Misafir hakkın doldu.");let title=String(d.get("title")||"").trim();if(!title)return;S[key].push({id:newId(),title,text:String(d.get("text")||"").trim(),date:String(d.get("date")||""),visibility:String(d.get("visibility")||"private")});if(save()){try{await saveCloudItem(k,S[key][S[key].length-1]);render(k==="memory"?"memories":k==="date"?"dates":"dreams");toast(db&&authUser?"Anın güvenli hesabına kaydedildi.":"Güzel bir iz bıraktın. Bu tarayıcıda saklandı.")}catch(err){console.error(err);render(k==="memory"?"memories":k==="date"?"dates":"dreams");toast("Tarayıcıya kaydedildi ancak bulut eşitlemesi başarısız: "+err.message)}}}
 if(f.id==="chatPreviewForm"){let message=String(d.get("message")||"").trim();if(message){if(db&&authUser){try{await sendChatMessage(message);$("#previewContent").querySelector("#chatPreviewForm input").value="";toast("Mesajın açık salona gönderildi.")}catch(err){console.error(err);toast("Mesaj gönderilemedi: "+(err.message||"bağlantı hatası"))}}else{chatDemoMessages.push({name:"Misafir",text:message,self:true});render("chat");toast("Mesajın yalnızca bu önizlemede gösterildi; canlı sohbet henüz bağlı değil.")}}}if(f.id==="letterForm"){let openDate=String(d.get("openDate")||"");if(!openDate||openDate<today())return toast("Bugünden sonraki bir tarih seç.");S.letter={id:newId(),title:String(d.get("title")||"").trim(),text:String(d.get("text")||"").trim(),openDate};if(save()){try{await saveCloudItem("letter",S.letter);render("letters");toast(db&&authUser?"Mektubun özel hesabına kaydedildi. Tarih kilidi henüz etkin değil.":"Mektup taslağın saklandı. Otomatik açılma etkin değil.")}catch(err){console.error(err);render("letters");toast("Taslak tarayıcıda saklandı fakat buluta eşitlenemedi: "+err.message)}}}});
 $("#modalClose").addEventListener("click",modalClose);$("#modalBackdrop").addEventListener("click",e=>{if(e.target.id==="modalBackdrop")modalClose()});$("#modalSwitch").addEventListener("click",()=>modalOpen(mode==="register"?"login":"register"));
-$("#authForm").addEventListener("submit",e=>{e.preventDefault();toast("Üyelik servisi henüz bağlanmadı. Bilgilerin gönderilmedi.")});
+$("#authForm").addEventListener("submit",async e=>{
+ e.preventDefault();
+ if(!db){toast("Önce Supabase bağlantısı kurulmalı. README dosyasındaki kurulum adımlarını izleyebilirsin.");return}
+ const email=$("#authEmail").value.trim(),password=$("#authPassword").value,displayName=$("#authDisplayName").value.trim();
+ const button=$("#authSubmit");button.disabled=true;button.textContent="İşleniyor…";
+ try{
+  if(mode==="set-password"){
+    const {error}=await db.auth.updateUser({password});
+    if(error)throw error;
+    localStorage.removeItem(PENDING_PASSWORD_KEY);
+    const {data}=await db.auth.getUser();authUser=data.user;
+    modalClose();toast("Hesabın hazır. Anıların aynı hesapta kaldı.");render(view);return;
+  }
+  if(mode==="login"){
+    const {data,error}=await db.auth.signInWithPassword({email,password});
+    if(error)throw error;
+    authUser=data.user;await pullCloudData();modalClose();enter();toast("Yeniden hoş geldin.");return;
+  }
+  if(mode==="register"&&authUser?.is_anonymous){
+    await pushLocalToCloud();
+    localStorage.setItem(PENDING_PASSWORD_KEY,"1");
+    const {data,error}=await db.auth.updateUser({email});
+    if(error){localStorage.removeItem(PENDING_PASSWORD_KEY);throw error}
+    authUser=data.user;
+    if(!authUser?.is_anonymous){
+      const passResult=await db.auth.updateUser({password});
+      if(passResult.error)throw passResult.error;
+      localStorage.removeItem(PENDING_PASSWORD_KEY);
+      await pullCloudData();modalClose();toast("Misafir alanın kalıcı hesabına dönüştü.");render(view);
+    }else{
+      modalClose();toast("Doğrulama e-postası gönderildi. Bağlantıya tıklayıp geri döndüğünde şifreni tamamla.");
+    }
+    return;
+  }
+  const {data,error}=await db.auth.signUp({email,password,options:{data:{display_name:displayName||"Zamantarlık üyesi"},emailRedirectTo:location.origin+location.pathname}});
+  if(error)throw error;
+  if(data.session){authUser=data.user;await pullCloudData();modalClose();enter();toast("Zamantarlık'a hoş geldin.");}
+  else{modalClose();toast("Kayıt alındı. E-posta adresini doğruladıktan sonra giriş yapabilirsin.");}
+ }catch(err){console.error(err);toast(err.message||"İşlem tamamlanamadı. Bilgilerini kontrol et.")}
+ finally{button.disabled=false;button.textContent=mode==="set-password"?"Şifreyi kaydet":mode==="login"?"Giriş yap":authUser?.is_anonymous?"Doğrulama e-postası gönder":"Hesap oluştur"}
+});
 $("#mobileMenuButton").addEventListener("click",()=>{$(".main-nav").classList.toggle("open")});$$(".main-nav a").forEach(a=>a.addEventListener("click",()=>$(".main-nav").classList.remove("open")));
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#modalBackdrop").hidden)modalClose()});$("#yearNow").textContent=new Date().getFullYear();
+initializeCloud().catch(err=>{console.error("Zamantarlık Supabase bağlantısı:",err);toast("Hesap bağlantısı kurulamadı. Supabase ayarlarını kontrol et.")});
 })();
