@@ -494,6 +494,89 @@ if(f.id==="communityPostForm"){
   render("community");toast("Bu yerel önizlemedir; gerçek yayın için Supabase bağlantısı gerekir.");
  }
  }if(f.id==="chatPreviewForm"){let message=String(d.get("message")||"").trim();if(message){if(db&&authUser){try{await sendChatMessage(message);await refreshPublicChat();$("#previewContent").querySelector("#chatPreviewForm input").value="";renderPublicChatMessages();toast("Mesajın açık salona gönderildi.")}catch(err){console.error(err);toast("Mesaj gönderilemedi: "+(err.message||"bağlantı hatası"))}}else{chatDemoMessages.push({name:"Misafir",text:message,self:true});render("chat");toast("Mesajın yalnızca bu önizlemede gösterildi; canlı sohbet henüz bağlı değil.")}}}if(f.id==="letterForm"){let openDate=String(d.get("openDate")||"");if(!openDate||openDate<=today())return toast("Yarından sonraki bir tarih seç.");S.letter={id:newId(),title:String(d.get("title")||"").trim(),text:String(d.get("text")||"").trim(),openDate,isLocked:openDate>today()};if(save()){try{await saveCloudItem("letter",S.letter);render("letters");toast(db&&authUser?"Mektubun özel hesabına güvenle kaydedildi.":"Mektup taslağın bu tarayıcıda saklandı.")}catch(err){console.error(err);if(publicUser())S.letter=null;render("letters");toast(publicUser()?"Mektup buluta kaydedilemedi; taslak geri alındı: "+err.message:"Mektup buluta eşitlenemedi; tarayıcı taslağın korundu.")}}}});
+function closeDeleteAccountDialog(){
+ $("#deleteAccountBackdrop").hidden=true;
+ document.body.style.overflow="";
+}
+document.addEventListener("click",e=>{
+ const trigger=e.target.closest("[data-delete-account]");
+ if(!trigger)return;
+ if(!db||!authUser){toast("Hesap silme için Supabase oturumu gerekli.");return}
+ const member=publicUser();
+ $("#deleteAccountWarning").textContent=member
+  ?"Kalıcı üyeliğin, profilin, anıların, özel tarihler, hayaller, geleceğe mektupların, topluluk gönderilerin, sohbet mesajların ve medya dosyaların silinecek. Bu işlem geri alınamaz."
+  :"Misafir hesabın, profilin ve bu hesapta tuttuğun bütün kayıtlar silinecek. Bu işlem geri alınamaz.";
+ $("#deleteAccountPasswordWrap").hidden=!member;
+ $("#deleteAccountPassword").required=member;
+ $("#deleteAccountPassword").value="";
+ $("#deleteAccountPhrase").value="";
+ $("#deleteAccountSubmit").disabled=false;
+ $("#deleteAccountSubmit").textContent="Hesabımı kalıcı olarak sil";
+ $("#deleteAccountBackdrop").hidden=false;
+ document.body.style.overflow="hidden";
+ setTimeout(()=>{(member?$("#deleteAccountPassword"):$("#deleteAccountPhrase")).focus()},0);
+});
+$("#deleteAccountClose").addEventListener("click",closeDeleteAccountDialog);
+$("#deleteAccountBackdrop").addEventListener("click",e=>{
+ if(e.target.id==="deleteAccountBackdrop")closeDeleteAccountDialog();
+});
+$("#deleteAccountForm").addEventListener("submit",async e=>{
+ e.preventDefault();
+ if(!db||!authUser)return toast("Hesap oturumu bulunamadı. Sayfayı yenileyip tekrar giriş yap.");
+ const phrase=$("#deleteAccountPhrase").value.trim();
+ if(phrase!=="HESABIMI SİL")return toast("Onay metnini tam olarak HESABIMI SİL şeklinde yaz.");
+ const accountId=authUser.id;
+ const member=publicUser();
+ const button=$("#deleteAccountSubmit");
+ button.disabled=true;
+ button.textContent="Güvenli biçimde siliniyor…";
+ try{
+  if(member){
+   const email=authUser.email;
+   const password=$("#deleteAccountPassword").value;
+   if(!email)throw new Error("Hesabında doğrulanmış e-posta adresi bulunamadı.");
+   if(!password)throw new Error("Devam etmek için mevcut şifreni yaz.");
+   const {data,error}=await db.auth.signInWithPassword({email,password});
+   if(error)throw new Error("Şifre doğrulanamadı. Şifreni kontrol edip yeniden dene.");
+   if(!data.user||data.user.id!==accountId)throw new Error("Güvenlik doğrulaması beklenen hesapla eşleşmedi.");
+   authUser=data.user;
+  }
+  const {data,error}=await db.functions.invoke("delete-account",{body:{confirmation:"HESABIMI SİL"}});
+  if(error){
+   let message=error.message||"Sunucu hesap silme işlemini tamamlayamadı.";
+   try{
+    const response=error.context;
+    if(response&&typeof response.clone==="function"){
+     const details=await response.clone().json();
+     if(details&&details.error)message=details.error;
+    }
+   }catch(_){}
+   throw new Error(message);
+  }
+  if(!data||data.ok!==true)throw new Error("Sunucu hesap silme işlemini doğrulamadı.");
+  const scopedStorageKey=K+":"+accountId;
+  try{await db.auth.signOut({scope:"local"})}catch(signOutError){console.warn("Yerel oturum temizlenemedi:",signOutError)}
+  localStorage.removeItem(scopedStorageKey);
+  localStorage.removeItem(PENDING_PASSWORD_KEY);
+  authUser=null;
+  profileCache=null;
+  S=readState(K);
+  storageKey=K;
+  currentDmRoom=null;currentDmTitle="";dmThreads=[];dmLoaded=false;dmLoading=false;
+  chatLoaded=false;chatLoading=false;chatDemoMessages=[];
+  closeDeleteAccountDialog();
+  home();
+  toast("Hesabın ve hesabına bağlı veriler kalıcı olarak silindi.");
+ }catch(err){
+  console.error("Hesap silme işlemi:",err);
+  toast(err.message||"Hesap silinemedi. Lütfen tekrar dene.");
+ }finally{
+  if(!$("#deleteAccountBackdrop").hidden){
+   button.disabled=false;
+   button.textContent="Hesabımı kalıcı olarak sil";
+  }
+ }
+});
 $("#modalClose").addEventListener("click",modalClose);$("#modalBackdrop").addEventListener("click",e=>{if(e.target.id==="modalBackdrop")modalClose()});$("#modalSwitch").addEventListener("click",()=>modalOpen(mode==="register"?"login":"register"));
 $("#authForm").addEventListener("submit",async e=>{
  e.preventDefault();
@@ -552,6 +635,6 @@ $("#authForm").addEventListener("submit",async e=>{
  finally{button.disabled=false;button.textContent=mode==="set-password"?"Şifreyi kaydet":mode==="login"?"Giriş yap":authUser?.is_anonymous?"Doğrulama e-postası gönder":"Hesap oluştur"}
 });
 $("#mobileMenuButton").addEventListener("click",()=>{$(".main-nav").classList.toggle("open")});$$(".main-nav a").forEach(a=>a.addEventListener("click",()=>$(".main-nav").classList.remove("open")));
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#modalBackdrop").hidden)modalClose()});$("#yearNow").textContent=new Date().getFullYear();
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){if(!$("#deleteAccountBackdrop").hidden)closeDeleteAccountDialog();else if(!$("#modalBackdrop").hidden)modalClose()}});$("#yearNow").textContent=new Date().getFullYear();
 initializeCloud().catch(err=>{console.error("Zamantarlık Supabase bağlantısı:",err);toast("Hesap bağlantısı kurulamadı. Supabase ayarlarını kontrol et.")});
 })();
