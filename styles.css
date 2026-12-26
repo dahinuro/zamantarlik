@@ -361,3 +361,39 @@ p{color:#b9c3ba}
 .account-delete-card .modal-brand-mark{border-color:#d7b1a8;color:#934a40}
 .account-delete-card .modal-description{font-size:13px}
 .account-delete-card .modal-disclaimer{font-size:10px}
+
+
+/* Compact dark warning panel for irreversible account deletion */
+.danger-zone{
+  background:#241c1a;
+  border:1px solid #805148;
+  border-left:4px solid #a65d50;
+  padding:14px 16px;
+  margin-bottom:12px;
+  color:#eee4df;
+}
+.danger-zone .preview-toolbar{
+  align-items:center;
+  margin:0 0 6px;
+}
+.danger-zone h3{
+  color:#e2b5a9;
+  font-size:16px;
+}
+.danger-zone .record-badge{
+  color:#f0c5b9;
+  background:#49302b;
+  font-size:9px;
+  padding:4px 7px;
+}
+.danger-zone .panel-subtitle{
+  color:#c9b9b2;
+  max-width:900px;
+  font-size:12px;
+  line-height:1.5;
+  margin:0 0 10px;
+}
+.danger-zone .small-button.danger{
+  padding:8px 12px;
+  font-size:11px;
+}
