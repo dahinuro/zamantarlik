@@ -20,6 +20,7 @@ Zamantarlık; insanların anılarını saklayabildiği, geleceğe mektuplar bır
 - Misafir kotalarının veritabanı tetikleyicileriyle de uygulanması (3 anı, 2 özel gün, 1 hayal, 1 mektup; günde 2 açık topluluk gönderisi)
 - Bulut veritabanına kayıt ve açık sohbet için Realtime istemci bağlantıları
 - Yönetici/moderatör rolüyle korunan ayrı yönetim paneli
+- Sunucu tarafında oturum ve yeniden şifre doğrulaması isteyen hesap silme Edge Function'ı (ilk kullanım için Supabase Dashboard'a dağıtılmalı)
 
 ### Güvenlik ve veri modeli
 - PostgreSQL tabloları ve Row Level Security (RLS) politikaları
@@ -61,7 +62,27 @@ Kurulum için [supabase/SETUP.md](supabase/SETUP.md) dosyasını izle.
 - Yönetim panelinde daha kapsamlı üye işlemleri ve denetim kayıtları
 - Şikâyet için kullanıcı arayüzü ve itiraz akışı
 - Geleceğe mektup açıldığında bildirim/e-posta gönderimi
-- Veri dışa aktarma, hesap silme ve saklama süreleri
+- Veri dışa aktarma ve saklama süreleri
 - Canlı ortamda CAPTCHA, SMTP, rate-limit ve güvenlik testlerinin tamamlanması
 
 **Gizlilik ilkesi:** Üyelik, içerikleri otomatik olarak yayımlamaz. Her içerik sahibi tarafından açıkça paylaşılmadıkça özel kalmalıdır.
+
+## 8. Güvenli hesap silme işlevini dağıt
+
+Hesap silme düğmesinin çalışması için Edge Function bir kez Supabase'e dağıtılmalıdır.
+
+1. [Supabase Edge Functions](https://supabase.com/dashboard/project/zmyntqkllshcuovsxwtd/functions) sayfasını aç.
+2. **Deploy a new function → Via Editor** yolunu seç ve işlev adını **delete-account** yaz.
+3. [GitHub'daki işlev dosyasını](https://github.com/dahinuro/zamantarlik/blob/main/supabase/functions/delete-account/index.ts) aç. Dosyanın tamamını kopyalayıp Supabase editörüne yapıştır.
+4. JWT doğrulamasını açık bırak (varsayılan ayar) ve **Deploy function** seçeneğine bas.
+5. Dağıtım bittikten sonra Zamantarlık'ta Profilim bölümünden yalnızca deneme hesabıyla silme akışını test et.
+
+İşlevin kullandığı sunucu anahtarları Supabase'in Edge Function ortamında bulunur.
+Hiçbir secret/service-role anahtarını GitHub'a veya supabase-config.js
+dosyasına koyma. Kalıcı üye silme işleminde mevcut şifre yeniden doğrulanır;
+misafir hesabında ise açık oturum ve yazılı onay istenir. Kullanıcının özel
+medya dosyaları ve oluşturduğu sohbet odaları silinir; profil ve kullanıcı
+içeriğine bağlı veritabanı kayıtları da hesap silinince otomatik temizlenir.
+
+**Bu işlem geri alınamaz.** Önce boş/deneme hesabı kullan. Gerçek hesapta
+önemli kayıtların varsa silme işlemini denemeden önce yedek al.
