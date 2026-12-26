@@ -195,7 +195,32 @@ async function sendChatMessage(body,roomId=PUBLIC_LOBBY_ID){
 }
 
 function save(){if(publicUser())return true;try{localStorage.setItem(storageKey,JSON.stringify(S));return true}catch(e){toast("Tarayıcı depolaması dolu; kayıt saklanamadı.");return false}}
-function toast(s){let t=$("#toast");s=String(s??"");const wait=s.match(/For security purposes, you can only request this after (\d+) seconds?\.?/i);if(wait)s="Güvenlik nedeniyle bu isteği ancak "+wait[1]+" saniye sonra tekrar yapabilirsin.";t.textContent=s;t.classList.add("show");clearTimeout(timer);timer=setTimeout(()=>t.classList.remove("show"),3000)}
+function localizeNotice(message){
+ const s=String(message??"").trim();
+ const wait=s.match(/(?:429:\s*)?For security purposes, you can only request this after (\d+) seconds?\.?/i);
+ if(wait)return "Güvenlik nedeniyle bu isteği ancak "+wait[1]+" saniye sonra tekrar yapabilirsin.";
+ const rules=[
+  [/email rate limit exceeded|over_email_send_rate_limit/i,"E-posta gönderim sınırına ulaşıldı. Doğrulama e-postası şu anda gönderilemedi. Varsayılan gönderim hizmeti kısıtlıdır; kalıcı çözüm için özel SMTP kurulmalıdır."],
+  [/email address not authorized|email_address_not_authorized/i,"Bu e-posta adresine varsayılan gönderim hizmetiyle e-posta gönderilemiyor. Özel SMTP yapılandırılması gerekiyor."],
+  [/request rate limit reached|over_request_rate_limit|too many requests/i,"Çok kısa sürede fazla istek gönderildi. Birkaç dakika bekleyip yeniden dene."],
+  [/invalid login credentials|invalid credentials/i,"E-posta adresi veya şifre hatalı. Bilgilerini kontrol edip yeniden dene."],
+  [/email not confirmed|email_not_confirmed/i,"E-posta adresin henüz doğrulanmamış. Gelen kutundaki doğrulama bağlantısını aç."],
+  [/a user with this email address has already been registered|user already registered|email_exists/i,"Bu e-posta adresi zaten kayıtlı. Mevcut üyeliğinle giriş yapabilirsin."],
+  [/password should be at least (\d+) characters?/i,"Şifre en az $1 karakter olmalıdır."],
+  [/new password should be different from the old password/i,"Yeni şifren mevcut şifrenle aynı olamaz."],
+  [/signup is disabled|signups not allowed/i,"Yeni üyelik oluşturma şu anda kapalı."],
+  [/user not found/i,"Bu bilgilerle kayıtlı bir hesap bulunamadı."],
+  [/otp expired|token has expired|expired token/i,"Doğrulama bağlantısının süresi dolmuş. Yeni bir doğrulama bağlantısı istemelisin."],
+  [/auth session missing|session missing/i,"Oturum bilgisi bulunamadı. Sayfayı yenileyip yeniden giriş yap."],
+  [/invalid refresh token|refresh token not found/i,"Oturumun yenilenemedi. Sayfayı yenileyip yeniden giriş yap."],
+  [/failed to fetch|networkerror|network request failed|load failed/i,"Sunucuya bağlanılamadı. İnternet bağlantını kontrol edip yeniden dene."],
+  [/duplicate key value|unique constraint/i,"Bu kayıt zaten mevcut. Sayfayı yenileyip yeniden dene."]
+ ];
+ for(const [pattern,translated] of rules){if(pattern.test(s))return s.replace(pattern,translated);}
+ if(/(?:\bfailed\b|\binvalid\b|\bexpired\b|\bnot found\b|\bnot authorized\b|\bdisabled\b|\bforbidden\b|\bunauthorized\b|\bmissing\b|\btoo many requests\b|\bnetwork error\b|\btimeout\b|\brate limit\b|\bexceeded\b|\berror\b)/i.test(s))return "İşlem tamamlanamadı. Lütfen yeniden deneyin.";
+ return s;
+}
+function toast(s){let t=$("#toast");s=localizeNotice(s);t.textContent=s;t.classList.add("show");clearTimeout(timer);timer=setTimeout(()=>t.classList.remove("show"),5000)}
 async function enter(){
  if(db){try{await ensureGuestSession()}catch(err){console.error(err);toast("Misafir hesabı başlatılamadı. Supabase ayarlarını ve anonim girişi kontrol et.");return}}
  $("#siteShell").hidden=true;$("#appPreview").hidden=false;$("#previewDate").textContent=new Intl.DateTimeFormat("tr-TR",{day:"numeric",month:"long"}).format(new Date());updateAccountUI();await refreshAdminLink();render("overview");scrollTo(0,0);
