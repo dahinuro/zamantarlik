@@ -97,7 +97,7 @@ Hesap silme düğmesinin çalışması için Edge Function bir kez Supabase'e da
 1. [Supabase Edge Functions](https://supabase.com/dashboard/project/zmyntqkllshcuovsxwtd/functions) sayfasını aç.
 2. **Deploy a new function → Via Editor** yolunu seç ve işlev adını **delete-account** yaz.
 3. [GitHub'daki işlev dosyasını](https://github.com/dahinuro/zamantarlik/blob/main/supabase/functions/delete-account/index.ts) aç. Dosyanın tamamını kopyalayıp Supabase editörüne yapıştır.
-4. JWT doğrulamasını açık bırak (varsayılan ayar) ve **Deploy function** seçeneğine bas.
+4. Function Settings ekranında **Verify JWT with legacy secret** seçeneğini kapatıp **Save changes**'e bas. Bu işlev kullanıcının oturumunu kod içinde Supabase Auth `getUser()` ile doğrular; bu nedenle platformdaki legacy JWT kontrolü kapalı kalmalıdır.
 5. Dağıtım bittikten sonra Zamantarlık'ta Profilim bölümünden yalnızca deneme hesabıyla silme akışını test et.
 
 İşlevin kullandığı sunucu anahtarları Supabase'in Edge Function ortamında bulunur.
