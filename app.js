@@ -196,7 +196,7 @@ async function sendChatMessage(body,roomId=PUBLIC_LOBBY_ID){
 
 function save(){if(publicUser())return true;try{localStorage.setItem(storageKey,JSON.stringify(S));return true}catch(e){toast("Tarayıcı depolaması dolu; kayıt saklanamadı.");return false}}
 function localizeNotice(message){
- const s=String(message??"").trim();
+ const s=String(message??"").trim().replace(/^\d{3}:\s*/,"");
  const wait=s.match(/(?:429:\s*)?For security purposes, you can only request this after (\d+) seconds?\.?/i);
  if(wait)return "Güvenlik nedeniyle bu isteği ancak "+wait[1]+" saniye sonra tekrar yapabilirsin.";
  const rules=[
