@@ -146,14 +146,30 @@ async function initializeCloud(){
    switchStorage(authUser,!!authUser?.is_anonymous);
    if(session?.user){
      setTimeout(async()=>{
-       try{await pullCloudData();await refreshAdminLink();if(PENDING_PASSWORD_KEY&&localStorage.getItem(PENDING_PASSWORD_KEY)==="1"&&!authUser?.is_anonymous){modalOpen("set-password")}}
+       try{
+         await pullCloudData();
+         await refreshAdminLink();
+         if(localStorage.getItem(PENDING_PASSWORD_KEY)==="1"&&authUser?.is_anonymous){
+           const refreshed=await db.auth.refreshSession();
+           if(!refreshed.error&&refreshed.data.session?.user)authUser=refreshed.data.session.user;
+         }
+         if(localStorage.getItem(PENDING_PASSWORD_KEY)==="1"&&!authUser?.is_anonymous)modalOpen("set-password");
+       }
        catch(err){console.error(err);toast("Hesap verileri yüklenemedi. Bağlantını kontrol et.")}
        if(!$("#appPreview").hidden){updateAccountUI();render(view);}
      },0);
    }
  });
  if(authUser){
-   try{await pullCloudData();await refreshAdminLink();if(localStorage.getItem(PENDING_PASSWORD_KEY)==="1"&&!authUser.is_anonymous)modalOpen("set-password")}
+   try{
+     await pullCloudData();
+     await refreshAdminLink();
+     if(localStorage.getItem(PENDING_PASSWORD_KEY)==="1"&&authUser.is_anonymous){
+       const refreshed=await db.auth.refreshSession();
+       if(!refreshed.error&&refreshed.data.session?.user)authUser=refreshed.data.session.user;
+     }
+     if(localStorage.getItem(PENDING_PASSWORD_KEY)==="1"&&!authUser.is_anonymous)modalOpen("set-password");
+   }
    catch(err){console.error(err)}
  }
 }
