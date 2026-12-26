@@ -724,10 +724,14 @@ $("#authForm").addEventListener("submit",async e=>{
     if(!memberData.user||memberData.user.is_anonymous){
       throw new Error("Kalıcı üyelik doğrulanamadı.");
     }
+    if(!memberData.session?.access_token){
+      throw new Error("Kalıcı üyelik oturumu alınamadı. Güvenlik için yeniden giriş yap.");
+    }
 
     authUser=memberData.user;
     const {data:transferData,error:transferError}=await db.functions.invoke("transfer-guest-data",{
-      body:{guestAccessToken:guestSession.access_token}
+      body:{guestAccessToken:guestSession.access_token},
+      headers:{Authorization:"Bearer "+memberData.session.access_token}
     });
 
     if(transferError||!transferData?.ok){
