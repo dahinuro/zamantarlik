@@ -68,17 +68,40 @@ async function pullCloudData(){
 async function pushLocalToCloud(){
  if(!db||!authUser)return;
  const uid=authUser.id;
- for(const x of S.memories){x.id=x.id||newId();const {error}=await db.from("memories").upsert({id:x.id,owner_id:uid,title:x.title,body:x.text||"",memory_date:x.date||today(),visibility:x.visibility||"private"},{onConflict:"id"});if(error)throw error}
- for(const x of S.dates){x.id=x.id||newId();const {error}=await db.from("special_dates").upsert({id:x.id,owner_id:uid,title:x.title,note:x.text||"",event_date:x.date||today(),visibility:x.visibility||"private"},{onConflict:"id"});if(error)throw error}
- for(const x of S.dreams){x.id=x.id||newId();const {error}=await db.from("dreams").upsert({id:x.id,owner_id:uid,title:x.title,note:x.text||"",target_date:x.date||null,visibility:x.visibility||"private"},{onConflict:"id"});if(error)throw error}
- if(S.letter&&!S.letter.id){
-  S.letter.id=newId();
+ async function insertIfMissing(table,row){
+  const existing=await db.from(table).select("id").eq("id",row.id).maybeSingle();
+  if(existing.error)throw existing.error;
+  if(existing.data)return;
+  const inserted=await db.from(table).insert(row);
+  if(inserted.error)throw inserted.error;
+ }
+ for(const x of S.memories){
+  x.id=x.id||newId();
+  await insertIfMissing("memories",{id:x.id,owner_id:uid,title:x.title,body:x.text||"",memory_date:x.date||today(),visibility:x.visibility||"private"});
+ }
+ for(const x of S.dates){
+  x.id=x.id||newId();
+  await insertIfMissing("special_dates",{id:x.id,owner_id:uid,title:x.title,note:x.text||"",event_date:x.date||today(),visibility:x.visibility||"private"});
+ }
+ for(const x of S.dreams){
+  x.id=x.id||newId();
+  await insertIfMissing("dreams",{id:x.id,owner_id:uid,title:x.title,note:x.text||"",target_date:x.date||null,visibility:x.visibility||"private"});
+ }
+ if(S.letter){
+  S.letter.id=S.letter.id||newId();
   const openAt=new Date(S.letter.openDate+"T00:00:00").toISOString();
-  const indexResult=await db.from("future_letter_index").insert({id:S.letter.id,owner_id:uid,title:S.letter.title,open_at:openAt});
-  if(indexResult.error)throw indexResult.error;
-  const bodyResult=await db.from("future_letters").insert({id:S.letter.id,owner_id:uid,title:S.letter.title,body:S.letter.text,open_at:openAt});
-  if(bodyResult.error){await db.from("future_letter_index").delete().eq("id",S.letter.id);throw bodyResult.error}
-}
+  const existing=await db.from("future_letter_index").select("id").eq("id",S.letter.id).maybeSingle();
+  if(existing.error)throw existing.error;
+  if(!existing.data){
+   const indexResult=await db.from("future_letter_index").insert({id:S.letter.id,owner_id:uid,title:S.letter.title,open_at:openAt});
+   if(indexResult.error)throw indexResult.error;
+   const bodyResult=await db.from("future_letters").insert({id:S.letter.id,owner_id:uid,title:S.letter.title,body:S.letter.text,open_at:openAt});
+   if(bodyResult.error){
+    await db.from("future_letter_index").delete().eq("id",S.letter.id);
+    throw bodyResult.error;
+   }
+  }
+ }
  save();
 }
 async function saveCloudItem(kind,item){
@@ -376,25 +399,29 @@ function guestHasName(){const n=String(profileCache?.display_name||authUser?.use
 function openEntry(k){let key=cfg[k][6];if(!publicUser()&&guestCreatedToday(key)>=1){toast("Bugünkü misafir hakkını kullandın. Yarın yeniden ekleyebilirsin veya kalıcı üyeliğe geçebilirsin.");modalOpen("register");return}if(authUser?.is_anonymous&&!guestHasName()){pendingEntryKind=k;modalOpen("guest-name");return}let f=form(k);if(view==="overview")$("#previewContent").insertAdjacentHTML("afterbegin",f);else $("#previewContent").innerHTML=f+$("#previewContent").innerHTML;$("#entryForm input")?.focus()}
 function modalOpen(m){
 mode=m;
-const privacy=m==="privacy", reg=m==="register", setpass=m==="set-password", guestName=m==="guest-name", upgrade=reg&&!!authUser?.is_anonymous;
-$("#modalEyebrow").textContent=guestName?"MİSAFİR PROFİLİ":privacy?"GİZLİLİK YAKLAŞIMIMIZ":setpass?"HESAP GÜVENLİĞİ":reg?"KENDİ ZAMAN KÖŞEN":"YENİDEN HOŞ GELDİN";
-$("#modalTitle").textContent=guestName?"Sana nasıl hitap edelim?":privacy?"Anıların senin kontrolünde.":setpass?"Şifreni belirle.":upgrade?"Misafir kayıtlarını mevcut üyeliğine aktar.":reg?"Kendi alanını oluştur.":"Zaman köşene dön.";
-$("#modalDescription").textContent=guestName?"Yazılarını isminle saklayalım. Yalnızca ismini yazman yeterli; e-posta veya kullanıcı adı istemiyoruz.":privacy?"Yeni içerikler varsayılan olarak özel tutulur. Her anı için görünürlüğü ayrı ayrı seçebilir; herkese açık, yalnızca üyeler, seçtiğin kişiler veya sadece kendin için ayarlayabilirsin. Gizli içerikler herkese açık alanlarda gösterilmez.":setpass?"E-posta adresini doğruladın. Şifreni belirleyerek hesabını tamamla.":upgrade?"Mevcut kalıcı hesabının e-posta adresini ve şifresini gir. İki oturum doğrulandıktan sonra misafir kayıtların mevcut hesabına aktarılacak. Misafir hesabın silinmeyecek.":reg?"Anılarını biriktirmek için sana ait bir hesap aç.":"Sakladığın anılar seni bekliyor.";
+const privacy=m==="privacy", reg=m==="register", setpass=m==="set-password", guestName=m==="guest-name";
+const upgrade=reg&&!!authUser?.is_anonymous, existingTransfer=m==="existing-account-transfer";
+const guestUpgrade=upgrade||existingTransfer;
+$("#modalEyebrow").textContent=guestName?"MİSAFİR PROFİLİ":privacy?"GİZLİLİK YAKLAŞIMIMIZ":setpass?"HESAP GÜVENLİĞİ":guestUpgrade?"KALICI ÜYELİK":reg?"KENDİ ZAMAN KÖŞEN":"YENİDEN HOŞ GELDİN";
+$("#modalTitle").textContent=guestName?"Sana nasıl hitap edelim?":privacy?"Anıların senin kontrolünde.":setpass?"Şifreni belirle.":upgrade?"Misafir hesabını kalıcı üyeliğe çevir.":existingTransfer?"Mevcut üyeliğine kayıtlarını aktar.":reg?"Kendi alanını oluştur.":"Zaman köşene dön.";
+$("#modalDescription").textContent=guestName?"Yazılarını isminle saklayalım. Yalnızca ismini yazman yeterli; e-posta veya kullanıcı adı istemiyoruz.":privacy?"Yeni içerikler varsayılan olarak özel tutulur. Her anı için görünürlüğü ayrı ayrı seçebilir; herkese açık, yalnızca üyeler, seçtiğin kişiler veya sadece kendin için ayarlayabilirsin. Gizli içerikler herkese açık alanlarda gösterilmez.":setpass?"E-posta adresini doğruladın. Şifreni belirleyerek hesabını tamamla.":upgrade?"Yeni bir e-posta adresi gir. Adresini doğruladıktan sonra bu misafir hesabın kalıcı üyeliğe dönüşecek; kayıtların aynı yerde kalacak.":existingTransfer?"Bu e-posta zaten kayıtlı. Mevcut üyeliğinin şifresini gir; misafir kayıtlarını o hesaba aktaralım.":reg?"Anılarını biriktirmek için sana ait bir hesap aç.":"Sakladığın anılar seni bekliyor.";
 $("#authForm").hidden=privacy;
-$("#modalSwitch").hidden=privacy||setpass||upgrade||guestName;
-$("#modalDisclaimer").textContent=guestName?"İsmin yalnızca bu misafir profilinde görünen ad olarak kullanılacak.":privacy?"Gizlilik ve erişim kuralları veritabanı politikalarıyla korunacak.":!db?"Supabase bağlantısı henüz yapılandırılmadı. Bu ekranda gönderdiğin bilgiler işlenmez.":upgrade?"Mevcut hesabına şifrenle giriş yapman gerekir. Aktarım sırasında hiçbir hesap otomatik olarak silinmez.":setpass?"Şifren Supabase Auth üzerinden güvenli biçimde belirlenir.":"E-posta doğrulaması Supabase tarafından yönetilir.";
-$("#nameField").hidden=(!reg&&!guestName)||upgrade;
+$("#modalSwitch").hidden=privacy||setpass||guestUpgrade||guestName;
+$("#modalDisclaimer").textContent=guestName?"İsmin yalnızca bu misafir profilinde görünen ad olarak kullanılacak.":privacy?"Gizlilik ve erişim kuralları veritabanı politikalarıyla korunacak.":!db?"Supabase bağlantısı henüz yapılandırılmadı. Bu ekranda gönderdiğin bilgiler işlenmez.":upgrade?"Yeni e-posta adresine doğrulama bağlantısı göndereceğiz. Hesabın doğrulanana kadar misafir olarak kullanılabilir.":existingTransfer?"Giriş bilgilerin yalnızca Supabase Auth tarafından doğrulanır. Aktarım bitince misafir hesabın otomatik silinmez.":setpass?"Şifren Supabase Auth üzerinden güvenli biçimde belirlenir.":"E-posta doğrulaması Supabase tarafından yönetilir.";
+$("#nameField").hidden=(!reg&&!guestName)||guestUpgrade;
 $("#nameField").childNodes[0].textContent=guestName?"İsmin":"Adın veya kullanıcı adın";
 $("#authDisplayName").value=guestName?(profileCache?.display_name||""):"";
-$("#authDisplayName").required=guestName||(reg&&!upgrade);
+$("#authDisplayName").required=guestName||(reg&&!guestUpgrade);
 $("#authDisplayName").placeholder=guestName?"Örn. Nuri":"Nasıl hitap edelim?";
 $("#emailField").hidden=privacy||setpass||guestName;
-$("#passwordField").hidden=privacy||guestName;
+$("#passwordField").hidden=privacy||guestName||upgrade;
 $("#authEmail").required=!privacy&&!setpass&&!guestName;
-$("#authPassword").required=!privacy&&!guestName;
-$("#authPassword").autocomplete=upgrade?"current-password":setpass?"new-password":reg?"new-password":"current-password";
-$("#authPassword").placeholder=upgrade?"Mevcut hesabının şifresi":setpass?"Yeni şifren":"En az 8 karakter";
-$("#authSubmit").textContent=guestName?"Devam et":setpass?"Şifreyi kaydet":upgrade?"Giriş yap ve kayıtları aktar":reg?"Hesap oluştur":"Giriş yap";
+$("#authPassword").required=!privacy&&!guestName&&!upgrade;
+$("#authPassword").autocomplete=existingTransfer||m==="login"?"current-password":"new-password";
+$("#authPassword").placeholder=existingTransfer||m==="login"?"Mevcut hesabının şifresi":"En az 8 karakter";
+$("#passwordField").childNodes[0].textContent=existingTransfer||m==="login"?"Mevcut üyelik şifren":"Şifren";
+if(guestUpgrade)$("#authPassword").value="";
+$("#authSubmit").textContent=guestName?"Devam et":setpass?"Şifreyi kaydet":upgrade?"E-postamı doğrula":existingTransfer?"Giriş yap ve kayıtları aktar":reg?"Hesap oluştur":"Giriş yap";
 $("#modalBackdrop").hidden=false;
 document.body.style.overflow="hidden";
 }
@@ -614,7 +641,61 @@ $("#authForm").addEventListener("submit",async e=>{
     authUser=data.user;switchStorage(authUser,false);await pullCloudData();modalClose();enter();toast("Yeniden hoş geldin.");return;
   }
   if(mode==="register"&&authUser?.is_anonymous){
+    // Local-only legacy rows are inserted only when their IDs are not already in
+    // the cloud. Existing cloud rows are never upserted, so guest quota triggers
+    // cannot reject a repeat write to a row that is already saved.
     await pushLocalToCloud();
+
+    if(!email)throw new Error("E-posta adresini yaz.");
+    const {data:guestSessionData,error:guestSessionError}=await db.auth.getSession();
+    if(guestSessionError)throw guestSessionError;
+    const guestSession=guestSessionData.session;
+    if(!guestSession?.user?.is_anonymous||!guestSession.access_token||!guestSession.refresh_token){
+      throw new Error("Misafir oturumu doğrulanamadı. Sayfayı yenileyip tekrar dene.");
+    }
+
+    const {data:linkedData,error:linkError}=await db.auth.updateUser(
+      {email},
+      {emailRedirectTo:location.origin+location.pathname}
+    );
+
+    if(!linkError){
+      localStorage.setItem(PENDING_PASSWORD_KEY,"1");
+      authUser=linkedData.user||authUser;
+      try{
+        const {data:refreshed,error:refreshError}=await db.auth.refreshSession();
+        if(!refreshError&&refreshed.session?.user)authUser=refreshed.session.user;
+      }catch(refreshError){
+        console.warn("E-posta bağlantısı sonrası oturum yenilenemedi:",refreshError);
+      }
+
+      if(authUser&&!authUser.is_anonymous){
+        switchStorage(authUser,false);
+        await pullCloudData();
+        modalClose();
+        modalOpen("set-password");
+        toast("E-posta bağlandı. Şimdi kalıcı hesabının şifresini belirle.");
+      }else{
+        modalClose();
+        toast("Doğrulama bağlantısını e-posta adresine gönderdik. Bağlantıyı açınca şifreni belirleyebilirsin.");
+      }
+      return;
+    }
+
+    const emailAlreadyUsed=
+      linkError.code==="email_exists"||
+      linkError.status===422||
+      /already registered|already been registered|email.*(exists|in use)/i.test(linkError.message||"");
+
+    if(!emailAlreadyUsed)throw linkError;
+
+    modalOpen("existing-account-transfer");
+    $("#authEmail").value=email;
+    toast("Bu e-posta zaten üyemize ait. Mevcut hesabının şifresini gir.");
+    return;
+  }
+
+  if(mode==="existing-account-transfer"&&authUser?.is_anonymous){
     const {data:guestSessionData,error:guestSessionError}=await db.auth.getSession();
     if(guestSessionError)throw guestSessionError;
     const guestSession=guestSessionData.session;
@@ -623,7 +704,7 @@ $("#authForm").addEventListener("submit",async e=>{
     }
 
     const {data:memberData,error:memberLoginError}=await db.auth.signInWithPassword({email,password});
-    if(memberLoginError)throw new Error("Bu e-posta ile kalıcı hesabına giriş yapılamadı. E-posta adresini ve mevcut şifreni kontrol et.");
+    if(memberLoginError)throw new Error("Mevcut üyeliğe giriş yapılamadı. E-posta adresini ve şifreni kontrol et.");
     if(!memberData.user||memberData.user.is_anonymous){
       throw new Error("Kalıcı üyelik doğrulanamadı.");
     }
@@ -674,7 +755,7 @@ $("#authForm").addEventListener("submit",async e=>{
   if(data.session){authUser=data.user;await pullCloudData();modalClose();enter();toast("Zamantarlık'a hoş geldin.");}
   else{modalClose();toast("Kayıt alındı. E-posta adresini doğruladıktan sonra giriş yapabilirsin.");}
  }catch(err){console.error(err);toast(err.message||"İşlem tamamlanamadı. Bilgilerini kontrol et.")}
- finally{button.disabled=false;button.textContent=mode==="set-password"?"Şifreyi kaydet":mode==="login"?"Giriş yap":mode==="register"&&authUser?.is_anonymous?"Giriş yap ve kayıtları aktar":authUser?.is_anonymous?"Doğrulama e-postası gönder":"Hesap oluştur"}
+ finally{button.disabled=false;button.textContent=mode==="set-password"?"Şifreyi kaydet":mode==="login"?"Giriş yap":mode==="register"&&authUser?.is_anonymous?"E-postamı doğrula":mode==="existing-account-transfer"?"Giriş yap ve kayıtları aktar":authUser?.is_anonymous?"E-postamı doğrula":"Hesap oluştur"}
 });
 $("#mobileMenuButton").addEventListener("click",()=>{$(".main-nav").classList.toggle("open")});$$(".main-nav a").forEach(a=>a.addEventListener("click",()=>$(".main-nav").classList.remove("open")));
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){if(!$("#deleteAccountBackdrop").hidden)closeDeleteAccountDialog();else if(!$("#modalBackdrop").hidden)modalClose()}});$("#yearNow").textContent=new Date().getFullYear();
