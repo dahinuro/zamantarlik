@@ -94,7 +94,20 @@ Deno.serve(async (request: Request) => {
     }
 
     const payload = readJwtPayload(memberToken);
-    const authTime = Number(payload.auth_time);
+    // Supabase access-token JWTs store authentication time per method in
+    // amr[].timestamp; auth_time belongs to OIDC ID tokens, not access tokens.
+    const authMethods = Array.isArray(payload.amr) ? payload.amr : [];
+    const passwordAuthTimes = authMethods
+      .filter((entry): entry is Record<string, unknown> =>
+        !!entry &&
+        typeof entry === "object" &&
+        (entry as Record<string, unknown>).method === "password"
+      )
+      .map((entry) => Number(entry.timestamp))
+      .filter((timestamp) => Number.isFinite(timestamp));
+    const authTime = passwordAuthTimes.length
+      ? Math.max(...passwordAuthTimes)
+      : NaN;
     const age = Math.floor(Date.now() / 1000) - authTime;
     if (!Number.isFinite(authTime) || age < -60 || age > 600) {
       return jsonResponse(403, { error: "Güvenlik için kalıcı hesabına yeniden giriş yapmalısın." });
