@@ -195,7 +195,7 @@ async function sendChatMessage(body,roomId=PUBLIC_LOBBY_ID){
 }
 
 function save(){if(publicUser())return true;try{localStorage.setItem(storageKey,JSON.stringify(S));return true}catch(e){toast("Tarayıcı depolaması dolu; kayıt saklanamadı.");return false}}
-function toast(s){let t=$("#toast");t.textContent=s;t.classList.add("show");clearTimeout(timer);timer=setTimeout(()=>t.classList.remove("show"),3000)}
+function toast(s){let t=$("#toast");s=String(s??"");const wait=s.match(/For security purposes, you can only request this after (\\d+) seconds?\\.?/i);if(wait)s=`Güvenlik nedeniyle bu isteği ancak ${wait[1]} saniye sonra tekrar yapabilirsin.`;t.textContent=s;t.classList.add("show");clearTimeout(timer);timer=setTimeout(()=>t.classList.remove("show"),3000)}
 async function enter(){
  if(db){try{await ensureGuestSession()}catch(err){console.error(err);toast("Misafir hesabı başlatılamadı. Supabase ayarlarını ve anonim girişi kontrol et.");return}}
  $("#siteShell").hidden=true;$("#appPreview").hidden=false;$("#previewDate").textContent=new Intl.DateTimeFormat("tr-TR",{day:"numeric",month:"long"}).format(new Date());updateAccountUI();await refreshAdminLink();render("overview");scrollTo(0,0);
