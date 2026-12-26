@@ -225,6 +225,21 @@
       <button class="modal-switch" id="modalSwitch">Zaten hesabın var mı? Giriş yap</button>
     </section>
   </div>
+  <div class="modal-backdrop" id="deleteAccountBackdrop" hidden>
+    <section class="modal-card account-delete-card" role="dialog" aria-modal="true" aria-labelledby="deleteAccountTitle">
+      <button class="modal-close" id="deleteAccountClose" type="button" aria-label="Pencereyi kapat">×</button>
+      <div class="modal-brand-mark">!</div>
+      <div class="eyebrow">HESAP GÜVENLİĞİ</div>
+      <h2 id="deleteAccountTitle">Hesabını silmek üzeresin.</h2>
+      <p class="modal-description" id="deleteAccountWarning">Hesabına ait kayıtlar ve dosyalar kalıcı olarak silinecek.</p>
+      <form id="deleteAccountForm">
+        <label id="deleteAccountPasswordWrap">Mevcut hesap şifren<input id="deleteAccountPassword" name="password" type="password" autocomplete="current-password" placeholder="Şifren" minlength="8"></label>
+        <label>Devam etmek için aşağıya HESABIMI SİL yaz<input id="deleteAccountPhrase" name="confirmation" type="text" autocomplete="off" spellcheck="false" placeholder="HESABIMI SİL" required></label>
+        <button class="button button-primary button-large modal-submit" id="deleteAccountSubmit" type="submit">Hesabımı kalıcı olarak sil</button>
+      </form>
+      <p class="modal-disclaimer" id="deleteAccountDisclaimer">Bu işlem geri alınamaz. Değerli kayıtlarını silmeden önce dışa aktardığından emin ol.</p>
+    </section>
+  </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js"></script>
