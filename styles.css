@@ -351,3 +351,13 @@ p{color:#b9c3ba}
   .record-content p,.panel-subtitle{font-size:12px}
   .form-field input,.form-field textarea,.form-field select{font-size:16px!important}
 }
+
+/* Account deletion safeguards */
+.danger-zone{border:1px solid #c99b8e;background:#f6efeb}
+.danger-zone h3{color:#84483e}
+.danger-zone .panel-subtitle{max-width:760px}
+.small-button.danger{background:#82463d;border-color:#82463d;color:#fff;padding:11px 16px}
+.small-button.danger:hover{background:#6f3932}
+.account-delete-card .modal-brand-mark{border-color:#d7b1a8;color:#934a40}
+.account-delete-card .modal-description{font-size:13px}
+.account-delete-card .modal-disclaimer{font-size:10px}
